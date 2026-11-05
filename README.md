@@ -88,10 +88,11 @@ LEMON_SOURCE_REF=baseline-v0.1.0 npm test
 
 ## 维护约定与版本管理
 
+- 每次修改同步更新 [开发记录](开发记录.md)，记录目的、涉及文件、验证结果、版本定位和后续事项；历史详细验证见 [VALIDATION.md](VALIDATION.md)。
 - `baseline-v0.1.0` 保存重构前原始代码。`main` 保存当前维护版本。
 - 可用 `git diff baseline-v0.1.0 -- frontend` 查看本轮逻辑变化。
 - 需要单独查看原版时，先确认当前工作已提交，再执行 `git switch --detach baseline-v0.1.0`；返回当前版本执行 `git switch main`。
-- 新修改使用独立分支、小步提交；提交前运行 `npm test` 并检查差异。
+- 新修改使用独立分支、小步提交；代码修改提交前运行 `npm test` 并检查差异，纯文档修改检查内容、链接及差异即可。
 - `.env`、依赖、系统文件和按当前规则生成的头像文件由 `.gitignore` 排除；原有编号图片仍受版本管理。
 - `shared.js` 必须先于各页面脚本加载。登录页保留原有图标处理和更严格的表单数据校验，话题页保留 `login.html#login` 的失效跳转。
 - 本轮保持依赖版本与后端业务代码不变。依赖升级、数据库迁移和 UI 调整应另行验证。
