@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN" :data-theme="theme">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lemon 柠檬acg网站导航站</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./ind.css" />
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.7.7/dist/axios.min.js"></script>
+</head>
+
+<body>
+  <div id="app" v-cloak>
+    <header class="topbar">
+      <div
+        class="brand"
+        role="link"
+        tabindex="0"
+        @click="goHome"
+        @keydown.enter.prevent="goHome"
+        @keydown.space.prevent="goHome"
+      >
+        <span class="brand-name">Lemon</span> 柠檬acg网站导航站
+      </div>
+      <div class="searchbar">
+        <div class="search-scope">{{activeCategoryLabel}}</div>
+        <input class="search-input" v-model.trim="ui.searchQuery" type="text" placeholder="搜索站点名称 / 描述 / 链接"
+          @keyup.enter="$refs.searchBtn && $refs.searchBtn.click()" />
+        <button class="search-btn" ref="searchBtn" @click.prevent>🔍</button>
+      </div>
+      <nav class="actions">
+        
+        <template v-if="!state.token">
+          <div class="auth-buttons">
+            <button class="btn-login" @click="openLoginPage">登录</button>
+            <button class="btn-register" @click="openRegisterPage">注册</button>
+          </div>
+        </template>
+        <template v-else>
+          <button @click="ui.showFavorites=true">⭐ 收藏</button>
+          <button type="button" class="user-pill" @click="openProfile" aria-label="编辑个人资料">
+            <span class="user-pill__avatar">
+              <img :src="userAvatar" alt="用户头像" @error="handleUserAvatarError" />
+            </span>
+            <span class="user-pill__name">{{state.user.username || '我的资料'}}</span>
+          </button>
+          <button class="ghost" @click="logout">退出</button>
+        </template>
+        <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+          <span v-if="isDarkMode">☀️</span>
+          <span v-else>🌙</span> 
+        </button>
+      </nav>
+      <!-- Hamburger button for mobile -->
+      <button class="hamburger-btn" @click="ui.showDrawer = !ui.showDrawer" aria-label="打开菜单">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </header>
+
+    <!-- Drawer Menu -->
+    <div class="drawer-overlay" v-if="ui.showDrawer" @click="ui.showDrawer = false"></div>
+    <div class="drawer" :class="{ 'drawer--open': ui.showDrawer }">
+      <div class="drawer-header">
+        <h3>菜单</h3>
+        <button class="drawer-close" @click="ui.showDrawer = false">×</button>
+      </div>
+      <div class="drawer-content">
+        <!-- Search Bar -->
+        <div class="searchbar">
+          <div class="search-scope">{{activeCategoryLabel}}</div>
+          <input class="search-input" v-model.trim="ui.searchQuery" type="text" placeholder="搜索站点名称 / 描述 / 链接"
+            @keyup.enter="$refs.searchBtn && $refs.searchBtn.click()" />
+          <button class="search-btn" ref="searchBtn" @click.prevent>🔍</button>
+        </div>
+
+        <!-- Actions -->
+        <nav class="actions">
+          <template v-if="!state.token">
+            <div class="auth-buttons">
+              <button class="btn-login" @click="openLoginPage">登录</button>
+              <button class="btn-register" @click="openRegisterPage">注册</button>
+            </div>
+          </template>
+          <template v-else>
+             <button type="button" class="user-pill" @click="openProfile" aria-label="编辑个人资料">
+              <span class="user-pill__avatar">
+                <img :src="userAvatar" alt="用户头像" @error="handleUserAvatarError" />
+              </span>
+              <span class="user-pill__name">{{state.user.username || '我的资料'}}</span>
+            </button>
+            <div class="drawer-actions-row">
+              <button class="ghost" @click="logout">退出</button>
+              <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+                <span v-if="isDarkMode">☀️</span>
+                <span v-else>🌙</span> 
+              </button>
+            </div>
+          </template>
+          <div class="drawer-actions-row" v-if="!state.token">
+            <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+            <span v-if="isDarkMode">☀️</span>
+            <span v-else>🌙</span> 
+          </button>
+        </nav>
+
+        <!-- Favorites -->
+        <div class="favorites-section">
+          <div class="sidebar-header">
+            <h3>我的收藏</h3>
+          </div>
+          <div class="sidebar-content">
+            <div v-if="!favorites.length" class="empty-state">
+              <p>暂无收藏</p>
+            </div>
+            <div v-else class="favorites-list">
+              <div class="favorite-item" v-for="site in favorites" :key="site.id" :style="getSiteStyle(site)"
+                @click="openSiteDetail(site)" @keydown.enter.prevent="openSiteDetail(site)"
+                @keydown.space.prevent="openSiteDetail(site)" role="link" :aria-label="'访问站点：' + site.name" tabindex="0">
+                <div class="favorite-info">
+                  <div class="favorite-heading">
+                    <strong class="favorite-title">{{site.name}}</strong>
+                    <span class="favorite-alias" v-if="site.alias">（{{site.alias}}）</span>
+                  </div>
+                  <p class="favorite-desc" v-if="site.description">{{site.description}}</p>
+                </div>
+                <div class="favorite-actions">
+                  <button class="danger" @click.stop="removeFav(site.id)">移除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <main class="content">
+      <div id="introWrapper" style=" padding: 10px 0 10px 0;" :class="{ 'intro-hidden-on-mobile': state.token }">
+    
+          <div id="intro" class="clearit"  style="display: flex;">
+            <!-- <div class="musume"></div> -->
+            <div id="columnIntroA" style="flex: 1;overflow: hidden;">
+
+              <!-- <div class="slider"> -->
+              <ul id="sliderNav">
+                <li><span class="active" data-index="0">探索</span></li>
+                <li><span data-index="1">收藏</span></li>
+                <li><span data-index="2">搜索</span></li>
+                <li><span data-index="3">交流</span></li>
+              </ul>
+              <div id="sliderSequence">
+                <ul class="slider-track">
+                  <li class="slider-item active">
+                    <div class="slider-visual slider-visual--explore" aria-hidden="true"></div>
+                    <div class="desc">
+                      <h3>不断充实的acgn网站等你探索</h3>
+                      <p>各类百科让章节、角色、声优信息尽在掌握</p>
+                      <p>评分表/社区助力寻找合拍伙伴</p>
+                      <p>新番表、新闻让你不再错过任何资讯</p>
+                    </div>
+                  </li>
+                  <li class="slider-item">
+                    <div class="slider-visual slider-visual--record" aria-hidden="true"></div>
+                    <div class="desc">
+                      <h3>收藏自己喜爱的网站吧</h3>
+                      <p>组成你自己的“藏宝室”</p>
+                      <p>无论电脑、手机</p>
+                      <p>登陆即可查看独属自己的收藏夹</p>
+
+                    </div>
+                  </li>
+                  <li class="slider-item">
+                    <div class="slider-visual slider-visual--share" aria-hidden="true"></div>
+                    <div class="desc">
+                      <h3>听过名字却不知道具体网址？</h3>
+                      <p>那就使用搜索功能吧</p>
+                      <p>网站昵称/网站功能/残缺不全的网址</p>
+                      <p>总能前往你想去的地方</p>
+
+                    </div>
+                  </li>
+                  <li class="slider-item">
+                    <div class="slider-visual slider-visual--connect" aria-hidden="true"></div>
+                    <div class="desc">
+                      <h3>无论是章节条目还是角色人物</h3>
+                      <p>都静候你的见解</p>
+                      <p>在大千世界</p>
+                      <p>寻觅趣味相投的伙伴</p>
+
+                    </div>
+                  </li>
+                </ul>
+              </div>
+              <!-- </div> -->
+            </div>
+            <div id="columnIntroB"   :class="{'column--hidden': state.token}"
+              :aria-hidden="state.token ? 'true' : 'false'">
+              <div class="loginPanel clearit">
+                <h2>欢迎回到 Lemon</h2>
+                <form class="intro-login" @submit.prevent="login" autocomplete="off" novalidate>
+                  <dl>
+                    <dt class="clearit">
+                      <input id="intro-username" name="username" type="text" placeholder="用户名 / 昵称"
+                        autocomplete="username" v-model.trim="auth.username" :disabled="auth.loading" />
+                    </dt>
+                    <dt class="clearit">
+                      <input id="intro-password" name="password" type="password" placeholder="密码"
+                        autocomplete="current-password" v-model="auth.password" :disabled="auth.loading" />
+                    </dt>
+                  </dl>
+                  <div class="login-remember">
+                    <label>
+                      <input type="checkbox" v-model="auth.remember" :disabled="auth.loading" />
+                      记住登录状态
+                    </label>
+                  </div>
+                  <input class="btnPink rr" :value="auth.loading ? '正在登录…' : '登录'" type="submit"
+                    :disabled="auth.loading" />
+                  <p class="login-message" v-if="auth.message" :data-state="auth.messageState">
+                    {{auth.message}}
+                  </p>
+                </form>
+              </div>
+            </div>
+          </div>
+      
+        <section class="category-panel">
+          <div class="category-panel__bar">
+            <div class="category-tabs" role="tablist" aria-label="站点分类">
+              <button
+                v-for="option in categoryOptions"
+                :key="option.value || 'all'"
+                class="category-tab"
+                :class="{ 'category-tab--active': option.value === ui.activeCategory }"
+                @click="setCategory(option.value)"
+                type="button"
+                :aria-pressed="option.value === ui.activeCategory">
+                {{ option.label }}
+              </button>
+            </div>
+            <div class="category-panel__actions">
+              <button class="category-tabs" @click="openTopicsPage">进入讨论区</button>
+            </div>
+          </div>
+          <div class="category-status" v-if="ui.loadingCategory || ui.categoryError" aria-live="polite">
+            <span v-if="ui.loadingCategory">正在加载该分类…</span>
+            <span v-else class="category-status__error">{{ui.categoryError}}</span>
+          </div>
+        </section>
+
+        <section class="list">
+          <div class="list-state" v-if="ui.loadingCategory">正在加载站点…</div>
+          <div class="list-state list-state--error" v-else-if="ui.categoryError">
+            {{ui.categoryError}}，
+            <button type="button" class="ghost inline" @click="fetchSites()">重试</button>
+          </div>
+          <div class="site-grid" v-else-if="filteredSites.length">
+            <div class="site-row"
+              v-for="site in filteredSites"
+              :key="site.id"
+              @click="openSiteDetail(site)"
+              @keydown.enter.prevent="openSiteDetail(site)"
+              @keydown.space.prevent="openSiteDetail(site)"
+              role="link"
+              :aria-label="'访问站点：' + site.name"
+              tabindex="0">
+              <div class="site-logo">
+                <img :src="getLogoSrc(site.logoUrl)"
+                  :alt="site.name + ' logo'"
+                  loading="lazy"
+                  @error="handleLogoError" />
+              </div>
+              <div class="site-info">
+                <div class="site-heading">
+                  <div class="site-title-group">
+                    <strong class="site-title">{{site.name}}</strong>
+                    <span class="site-alias" v-if="site.alias">（{{site.alias}}）</span>
+                    <span
+                      class="badgetop"
+                      v-if="Number.isFinite(site.avgRating)"
+                    >
+                      评分：{{site.avgRating.toFixed(1)}}  
+                    </span>
+                  </div>
+                  <div class="site-meta" v-if="site.url">
+                    <span class="site-url">{{site.url}}</span>
+                  </div>
+                </div>
+                <p class="site-desc" v-if="site.description">{{site.description}}</p>
+              
+              </div>
+              <div class="disc"></div>
+              <div class="site-actions">
+                <button class="copy" aria-label="复制站点链接" @click.stop="copyUrl(site.url)">📋复制</button>
+                <button class="copy" aria-label="打开站点" @click.stop="openExternal(site.url)">🔗访问</button>
+                <button class="fav" v-if="state.token" @click.stop="addFav(site.id)">⭐加入收藏</button>
+              </div>
+            </div>
+          </div>
+          <p class="list-empty" v-else>暂无符合筛选条件的站点</p>
+        </section>
+
+        <!-- 收藏侧边栏 -->
+        <div class="sidebar-overlay" v-if="ui.showFavorites" @click="ui.showFavorites=false"></div>
+        <div class="sidebar" :class="{ 'sidebar--open': ui.showFavorites }">
+          <div class="sidebar-header">
+            <h3>我的收藏</h3>
+            <button class="sidebar-close" @click="ui.showFavorites=false">×</button>
+          </div>
+          <div class="sidebar-content">
+            <div v-if="!favorites.length" class="empty-state">
+              <p>暂无收藏</p>
+            </div>
+            <div v-else class="favorites-list">
+              <div class="favorite-item" v-for="site in favorites" :key="site.id" :style="getSiteStyle(site)"
+                @click="openSite(site.url)" @keydown.enter.prevent="openSite(site.url)"
+                @keydown.space.prevent="openSite(site.url)" role="link" :aria-label="'访问站点：' + site.name" tabindex="0">
+                <div class="favorite-info">
+                  <div class="favorite-heading">
+                    <strong class="favorite-title">{{site.name}}</strong>
+                    <span class="favorite-alias" v-if="site.alias">（{{site.alias}}）</span>
+                  </div>
+                  <p class="favorite-desc" v-if="site.description">{{site.description}}</p>
+                </div>
+                <div class="favorite-actions">
+                  <button class="danger" @click.stop="removeFav(site.id)">移除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 话题详情 -->
+        <div class="dialog" v-if="ui.showTopicDialog">
+          <div class="dialog-body topic-dialog" role="dialog" aria-modal="true" aria-label="话题详情">
+            <div class="dialog-header">
+              <h3>{{topicDialog.topic?.title || '话题详情'}}</h3>
+              <button class="ghost dialog-close" @click="ui.showTopicDialog=false">×</button>
+            </div>
+            <div v-if="topicDialog.loading">加载中…</div>
+            <div v-else-if="topicDialog.message" class="list-state--error">{{topicDialog.message}}</div>
+            <div v-else-if="topicDialog.topic">
+              <div class="topic-body">
+                <div class="topic-meta">
+                  <span class="link" @click="openUserProfile(topicDialog.topic.user)">{{topicDialog.topic.user?.username}}</span>
+                  <span class="muted"> · {{formatDate(topicDialog.topic.createdAt || topicDialog.topic.created_at)}}</span>
+                </div>
+                <p class="topic-content">{{topicDialog.topic.content}}</p>
+              </div>
+              <div class="topic-replies">
+                <h4>回复</h4>
+                <div v-if="!(topicDialog.topic.replies || []).length" class="muted">暂无回复</div>
+                <div class="reply-item comment" v-for="reply in topicDialog.topic.replies" :key="reply.id">
+                  <div class="comment-avatar">
+                    <img :src="getUserAvatar(reply.user?.avatarUrl)" @error="handleUserAvatarError" alt="avatar" />
+                  </div>
+                  <div class="comment-main">
+                    <div class="comment-meta">
+                      <div class="comment-meta__left">
+                        <span class="comment-user link" @click="openUserProfile(reply.user)">{{reply.user?.username}}</span>
+                        <span class="comment-time muted">{{formatDate(reply.createdAt || reply.created_at)}}</span>
+                      </div>
+                      <div class="comment-actions" v-if="isAdmin || reply.user?.id === state.user.id">
+                        <button class="ghost" @click="deleteReply(reply)">删除</button>
+                      </div>
+                    </div>
+                    <p class="comment-body">{{reply.content}}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="reply-form" v-if="state.token">
+                <textarea class="soft-card" rows="3" v-model.trim="topicDialog.replyContent" placeholder="写下你的回复"></textarea>
+                <div class="row reply-actions">
+                  <button @click="submitReply">发送回复</button>
+                  <span class="muted">{{topicDialog.message}}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 用户资料 -->
+        <div class="dialog" v-if="ui.showUserProfile">
+          <div class="dialog-body profile-dialog" role="dialog" aria-modal="true" aria-label="用户资料">
+            <div class="profile-header">
+              <div>
+                <h3>用户资料</h3>
+                <p class="profile-subtitle">{{publicProfile.data?.username || ''}}</p>
+              </div>
+              <button class="ghost dialog-close" @click="ui.showUserProfile=false">×</button>
+            </div>
+            <div v-if="publicProfile.loading">加载中…</div>
+            <div v-else-if="publicProfile.message" class="list-state--error">{{publicProfile.message}}</div>
+            <div v-else-if="publicProfile.data" class="public-profile">
+              <img class="public-avatar" :src="getLogoSrc(publicProfile.data.avatarUrl)" @error="handleUserAvatarError" />
+              <p class="muted">签名：{{publicProfile.data.signature || '暂无'}}</p>
+              <p class="muted">角色：{{publicProfile.data.role === 'admin' ? '管理员' : '用户'}}</p>
+              <div class="profile-topics" v-if="publicTopics.length">
+                <div class="profile-topics__head">
+                  <strong>Ta 的话题</strong>
+                  <span class="muted">共 {{publicTopics.length}} 个</span>
+                </div>
+                <div class="profile-topics__list">
+                  <div class="profile-topic" v-for="t in publicTopics" :key="t.id" @click="openTopic(t)">
+                    <div class="profile-topic__title ellipsis">{{t.title}}</div>
+                    <div class="profile-topic__meta muted">
+                      <span>{{formatDate(t.createdAt || t.created_at)}}</span>
+                      <span> · 回复 {{t.replyCount || 0}}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toast 通知 -->
+        <div class="toast" :class="{ 'toast--show': ui.toast.show, 'toast--success': ui.toast.type === 'success', 'toast--error': ui.toast.type === 'error' }">
+          <span class="toast-icon" v-if="ui.toast.type === 'success'">✓</span>
+          <span class="toast-icon" v-if="ui.toast.type === 'error'">✕</span>
+          <span class="toast-message">{{ui.toast.message}}</span>
+        </div>
+
+        <!-- 个人资料 -->
+        <div class="dialog" v-if="ui.showProfile">
+          <div class="dialog-body profile-dialog" role="dialog" aria-modal="true" aria-label="编辑个人资料">
+            <div class="profile-header">
+              <div>
+                <h3>编辑个人资料</h3>
+                <p class="profile-subtitle">更新头像、昵称与签名信息</p>
+              </div>
+              <button class="ghost dialog-close" aria-label="关闭" @click="ui.showProfile=false">×</button>
+            </div>
+            <div class="profile-body">
+              <div class="profile-avatar">
+                <img :src="getLogoSrc(profile.avatarUrl)" alt="当前头像" @error="handleUserAvatarError" />
+                <label class="upload-btn" :class="{ 'upload-btn--loading': uploadingAvatar }">
+                  <input type="file" accept="image/*" @change="handleAvatarUpload" :disabled="uploadingAvatar" />
+                  {{ uploadingAvatar ? '上传中…' : '上传新头像' }}
+                </label>
+                <p class="upload-hint">支持 JPG / PNG / WEBP，文件小于 2MB</p>
+                <p class="upload-status" v-if="ui.avatarMsg">{{ui.avatarMsg}}</p>
+              </div>
+              <div class="profile-form">
+                <div class="form-field">
+                  <label for="profile-username">用户名</label>
+                  <input id="profile-username" v-model.trim="profile.username" placeholder="请输入用户名" />
+                </div>
+                <!-- <div class="form-field">
+                  <label for="profile-avatar">头像地址</label>
+                  <input id="profile-avatar" v-model.trim="profile.avatarUrl" placeholder="或粘贴在线图片链接" />
+                  <p class="field-hint">粘贴图片直链即可即时预览</p>
+                </div> -->
+                <div class="form-field is-textarea">
+                  <label for="profile-signature">个性签名</label>
+                  <textarea id="profile-signature" rows="3" v-model.trim="profile.signature" placeholder="一句话介绍自己"></textarea>
+                </div>
+                <div class="row">
+                  <button :disabled="profileSaving" @click="saveProfile">{{ profileSaving ? '保存中…' : '保存' }}</button>
+                  <button class="ghost" @click="ui.showProfile=false">取消</button>
+                </div>
+                <div class="tips">{{ui.msg}}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>© <span id="footer-year"></span> Lemon 柠檬acg网站导航站 · All Rights Reserved.</p>
+    </footer>
+  </div>
+
+  <script src="./main.js"></script>
+</body>
+<style>
+  [v-cloak] {
+    display: none;
+  }
+</style>
+
+</html>

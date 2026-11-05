@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN" :data-theme="theme">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>话题 - Lemon 柠檬acg网站导航站</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./ind.css" />
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.7.7/dist/axios.min.js"></script>
+</head>
+<body>
+  <div id="app" v-cloak>
+    <header class="topbar">
+      <div
+        class="brand"
+        role="link"
+        tabindex="0"
+        @click="goHome"
+        @keydown.enter.prevent="goHome"
+        @keydown.space.prevent="goHome"
+      >
+        <span class="brand-name">Lemon</span> 柠檬acg网站导航站
+      </div>
+      <div class="searchbar">
+        <div class="search-scope">{{activeCategoryLabel}}</div>
+        <input
+          class="search-input"
+          v-model.trim="ui.searchQuery"
+          type="text"
+          placeholder="搜索站点名称 / 描述 / 链接"
+          @keyup.enter.prevent
+        />
+        <button class="search-btn" @click.prevent>🔍</button>
+      </div>
+      <nav class="actions">
+        <template v-if="!state.token">
+          <div class="auth-buttons">
+            <button class="btn-login" @click="openLoginPage">登录</button>
+            <button class="btn-register" @click="openRegisterPage">注册</button>
+          </div>
+        </template>
+        <template v-else>
+          <button type="button" class="user-pill" @click="goHome" aria-label="编辑个人资料">
+            <span class="user-pill__avatar">
+              <img :src="userAvatar" alt="用户头像" @error="handleUserAvatarError" />
+            </span>
+            <span class="user-pill__name">{{state.user.username || '我的资料'}}</span>
+          </button>
+          <button class="ghost" @click="logout">退出</button>
+        </template>
+        <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+          <span v-if="isDarkMode">☀️</span>
+          <span v-else>🌙</span> 
+        </button>
+      </nav>
+      <button class="hamburger-btn" @click="ui.showDrawer = !ui.showDrawer" aria-label="打开菜单">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </header>
+
+    <!-- Drawer Menu -->
+    <div class="drawer-overlay" v-if="ui.showDrawer" @click="ui.showDrawer = false"></div>
+    <div class="drawer" :class="{ 'drawer--open': ui.showDrawer }">
+      <div class="drawer-header">
+        <h3>菜单</h3>
+        <button class="drawer-close" @click="ui.showDrawer = false">×</button>
+      </div>
+      <div class="drawer-content">
+        <div class="searchbar">
+          <div class="search-scope">{{activeCategoryLabel}}</div>
+          <input
+            class="search-input"
+            v-model.trim="ui.searchQuery"
+            type="text"
+            placeholder="搜索站点名称 / 描述 / 链接"
+            @keyup.enter.prevent
+          />
+          <button class="search-btn" @click.prevent>🔍</button>
+        </div>
+        <nav class="actions">
+          <template v-if="!state.token">
+            <div class="auth-buttons">
+              <button class="btn-login" @click="openLoginPage">登录</button>
+              <button class="btn-register" @click="openRegisterPage">注册</button>
+            </div>
+          </template>
+          <template v-else>
+            <button type="button" class="user-pill" @click="goHome" aria-label="编辑个人资料">
+              <span class="user-pill__avatar">
+                <img :src="userAvatar" alt="用户头像" @error="handleUserAvatarError" />
+              </span>
+              <span class="user-pill__name">{{state.user.username || '我的资料'}}</span>
+            </button>
+            <div class="drawer-actions-row">
+              <button class="ghost" @click="logout">退出</button>
+              <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+                <span v-if="isDarkMode">☀️</span>
+                <span v-else>🌙</span> 
+              </button>
+            </div>
+          </template>
+          <div class="drawer-actions-row" v-if="!state.token">
+            <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+              <span v-if="isDarkMode">☀️</span>
+              <span v-else>🌙</span> 
+            </button>
+          </div>
+        </nav>
+      </div>
+    </div>
+
+    <main class="content">
+      <section class="topics topics-page" v-if="!isDetailPage">
+        <div class="topics-site-strip">
+          <template v-if="sitesLoading">
+            <span class="muted">站点列表加载中…</span>
+          </template>
+          <template v-else-if="sites.length">
+            <div class="topics-site-strip__title">首页站点</div>
+            <div
+              class="topics-site-strip__inner"
+              ref="topicsSiteStrip"
+              @mousedown="onStripMouseDown"
+              @mousemove="onStripMouseMove"
+              @mouseup="onStripMouseUp"
+              @mouseleave="onStripMouseUp"
+            >
+              <div
+                class="topics-site-card"
+                v-for="site in sites"
+                :key="site.id"
+                role="link"
+                tabindex="0"
+                @click="openSiteExternal(site.url)"
+                @keydown.enter.prevent="openSiteExternal(site.url)"
+                @keydown.space.prevent="openSiteExternal(site.url)"
+              >
+                <div class="topics-site-logo">
+                  <img :src="getSiteLogoSrc(site.logoUrl)" @error="handleSiteLogoError" :alt="site.name" loading="lazy" />
+                </div>
+                <div class="topics-site-name">{{site.name}}</div>
+              </div>
+            </div>
+          </template>
+          <template v-else-if="sitesMsg">
+            <span class="muted">{{sitesMsg}}</span>
+          </template>
+        </div>
+        <div class="topics-header">
+          <div class="boxlist">
+            <p class="topics-eyebrow">Community / Topics</p>
+            <h3>交流话题</h3>
+            <small class="muted">分享想法，回复讨论</small>
+          </div>
+          <div class="topics-stats">
+            <span class="pill">总话题 {{ topics.length }}</span>
+            <span class="pill pill--soft" v-if="topics.length">今日新帖 {{ todayCount }}</span>
+          </div>
+        </div>
+        <div class="topic-compose" v-if="state.token">
+          <input class="topic-title-input" v-model.trim="newTopic.title" placeholder="话题标题" />
+          <textarea rows="3" v-model.trim="newTopic.content" placeholder="想说什么？"></textarea>
+          <div class="row">
+            <button @click="createTopic">发布话题</button>
+            <span class="muted">{{topicsMsg}}</span>
+          </div>
+        </div>
+        <div class="topic-list" v-if="topicsLoading">
+          正在加载话题…
+        </div>
+        <div class="topic-list topic-list--table" v-else-if="topics.length">
+          <div class="topic-list__head topics-table__head">
+            <span>话题</span>
+            <span>作者</span>
+            <span>创建时间</span>
+            <span>回复数</span>
+            <span>操作</span>
+          </div>
+          <div class="topic-item topic-row" v-for="topic in topics" :key="topic.id">
+            <div class="topic-cell topic-title-cell" @click="openTopic(topic)">
+              <span class="topic-title ellipsis link">{{topic.title}}</span>
+            </div>
+            <div class="topic-cell">
+              <span class="link" @click.stop="openUserProfile(topic.user)">{{topic.user?.username || '匿名'}}</span>
+            </div>
+            <div class="topic-cell muted">
+              {{formatDate(topic.createdAt || topic.created_at)}}
+            </div>
+            <div class="topic-cell">
+              <span class="pill pill--reply">{{topic.replyCount || (topic.replies?.length || 0)}}</span>
+            </div>
+            <div class="topic-cell topic-actions">
+              <button class="ghost" @click="openTopic(topic)">查看回复</button>
+              <button class="danger" v-if="isAdmin" @click.stop="deleteTopic(topic)">删除</button>
+            </div>
+          </div>
+        </div>
+        <div class="topic-list" v-else>
+          <p class="muted">暂无话题</p>
+        </div>
+      </section>
+
+      <!-- 话题详情页 -->
+      <section class="topics topics-page" v-else>
+        <div class="topics-header">
+          <div class="boxlist">
+            <p class="topics-eyebrow">Community / Topic Detail</p>
+            <h3>{{topicDialog.topic?.title || '话题详情'}}</h3>
+          </div>
+          <div class="topics-stats">
+            <button class="ghost" @click="goTopicsList">返回列表</button>
+            <button class="danger" v-if="isAdmin" @click="deleteTopic(topicDialog.topic)">删除话题</button>
+          </div>
+        </div>
+
+        <div v-if="topicDialog.loading">加载中…</div>
+        <div v-else-if="topicDialog.topic" class="topic-detail">
+          <div v-if="topicDialog.message" class="list-state--error">{{topicDialog.message}}</div>
+          <div class="topic-body">
+            <div class="topic-meta">
+              <span class="link" @click="openUserProfile(topicDialog.topic.user)">{{topicDialog.topic.user?.username}}</span>
+              <span class="muted"> · {{formatDate(topicDialog.topic.createdAt || topicDialog.topic.created_at)}}</span>
+            </div>
+            <p class="topic-content">{{topicDialog.topic.content}}</p>
+          </div>
+          <div class="topic-replies">
+            <h4>回复</h4>
+            <div v-if="!(topicDialog.topic.replies || []).length" class="muted">暂无回复</div>
+            <template v-else>
+              <div class="reply-item comment" v-for="reply in visibleReplies" :key="reply.id">
+                <div class="comment-avatar">
+                  <img :src="getLogoSrc(reply.user?.avatarUrl)" @error="handleUserAvatarError" alt="avatar" />
+                </div>
+                <div class="comment-main">
+                  <div class="comment-meta">
+                    <div class="comment-meta__left">
+                      <span class="comment-user link" @click="openUserProfile(reply.user)">{{reply.user?.username || '用户'}}</span>
+                      <span class="reply-to" v-if="reply.parentUser">@{{reply.parentUser.username || '用户'}}</span>
+                      <span class="comment-time muted">{{formatDate(reply.createdAt || reply.created_at)}}</span>
+                    </div>
+                    <div class="comment-actions">
+                      <button class="ghost" @click="setReplyTarget(reply)">回复</button>
+                      <button class="ghost" v-if="isAdmin || reply.user?.id === state.user.id" @click="deleteReply(reply)">删除</button>
+                    </div>
+                  </div>
+                  <p class="comment-body">{{reply.content}}</p>
+                  <div class="reply-children" v-if="(reply.children || []).length">
+                    <div class="reply-item comment reply-child" v-for="child in reply.children" :key="child.id">
+                      <div class="comment-avatar">
+                        <img :src="getLogoSrc(child.user?.avatarUrl)" @error="handleUserAvatarError" alt="avatar" />
+                      </div>
+                      <div class="comment-main">
+                        <div class="comment-meta">
+                          <div class="comment-meta__left">
+                                <span class="comment-user link" @click="openUserProfile(child.user)">{{child.user?.username || '用户'}}</span>
+                                <span class="reply-to" v-if="child.parentUser">@{{child.parentUser.username || '用户'}}</span>
+                            <span class="comment-time muted">{{formatDate(child.createdAt || child.created_at)}}</span>
+                          </div>
+                          <div class="comment-actions">
+                            <button class="ghost" @click="setReplyTarget(child)">回复</button>
+                            <button class="ghost" v-if="isAdmin || child.user?.id === state.user.id" @click="deleteReply(child)">删除</button>
+                          </div>
+                        </div>
+                            <p class="comment-body">{{child.content}}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="reply-toggle" v-if="(topicDialog.topic.replies || []).length > 5">
+                <button class="ghost" @click="toggleRepliesExpanded">
+                  {{ui.repliesExpanded ? '收起回复' : `展开更多回复 (${(topicDialog.topic.replies || []).length - 5} 条)`}}
+                </button>
+              </div>
+            </template>
+          </div>
+          <div class="reply-form" v-if="state.token">
+            <div class="reply-target" v-if="topicDialog.replyTarget">
+              回复 @{{topicDialog.replyTarget.username}}
+              <button class="ghost" @click="clearReplyTarget">取消</button>
+            </div>
+            <textarea
+              class="soft-card"
+              rows="3"
+              v-model.trim="topicDialog.replyContent"
+              :placeholder="topicDialog.replyTarget ? '回复 '+topicDialog.replyTarget.username : '写下你的回复'"
+            ></textarea>
+            <div class="row reply-actions">
+              <button @click="submitReply">发送回复</button>
+              <span class="muted">{{topicDialog.message}}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 用户资料 -->
+      <div class="dialog" v-if="ui.showUserProfile">
+        <div class="dialog-body profile-dialog" role="dialog" aria-modal="true" aria-label="用户资料">
+          <div class="profile-header dialog-header">
+            <div>
+              <h3>用户资料</h3>
+              <p class="profile-subtitle">{{publicProfile.data?.username || ''}}</p>
+            </div>
+            <button class="ghost dialog-close" @click="ui.showUserProfile=false">×</button>
+          </div>
+          <div v-if="publicProfile.loading">加载中…</div>
+          <div v-else-if="publicProfile.message" class="list-state--error">{{publicProfile.message}}</div>
+          <div v-else-if="publicProfile.data" class="public-profile">
+            <img class="public-avatar" :src="getLogoSrc(publicProfile.data.avatarUrl)" @error="handleUserAvatarError" />
+            <p class="muted">签名：{{publicProfile.data.signature || '暂无'}}</p>
+            <p class="muted">角色：{{publicProfile.data.role === 'admin' ? '管理员' : '用户'}}</p>
+            <!-- v-if="(publicProfile.data.topics || []).length" -->
+            <div class="profile-topics" v-if="publicTopics.length">
+              <div class="profile-topics__head">
+                <strong>Ta 的话题</strong>
+                <span class="muted">共 {{publicTopics.length}} 个</span>
+              </div>
+              <div class="profile-topics__list">
+                <div class="profile-topic" v-for="t in publicTopics" :key="t.id" @click="openTopic(t)">
+                  <div class="profile-topic__title ellipsis">{{t.title}}</div>
+                  <div class="profile-topic__meta muted">
+                    <span>{{formatDate(t.createdAt || t.created_at)}}</span>
+                    <span> · 回复 {{t.replyCount || 0}}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="./topics.js"></script>
+</body>
+<style>
+  [v-cloak] { display: none; }
+</style>
+</html>
+

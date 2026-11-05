@@ -1,0 +1,14 @@
+# Local configuration and installed dependencies
+.env
+.env.*
+!.env.example
+node_modules/
+
+# OS and development output
+.DS_Store
+*.log
+coverage/
+test-results/
+
+# Runtime avatar uploads (keep the original numbered image assets)
+/frontend/src/uploads/*-*.*

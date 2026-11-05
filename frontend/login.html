@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN" id="html-root">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>登录 - Lemon 柠檬acg网站导航站</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.7.7/dist/axios.min.js" defer></script>
+    <script src="./login.js" defer></script>
+  </head>
+  <body class="login-page">
+    <header class="topbar">
+      <a class="brand" href="./index.html">
+        <span class="brand-name">Lemon</span> 柠檬acg网站导航站
+      </a>
+      <nav class="actions">
+        <button class="theme-toggle" id="theme-toggle" title="切换主题">
+          <span id="theme-icon">🌙</span> 
+        </button>
+        <a class="ghost-link" href="/index.html">返回首页</a>
+      </nav>
+    </header>
+
+    <main class="login-wrapper">
+      <section class="login-card">
+        <div class="login-content">
+          <div class="login-tabs" role="tablist">
+            <button class="login-tab is-active" type="button" data-tab="login" aria-selected="true">登录</button>
+            <button class="login-tab" type="button" data-tab="register" aria-selected="false">注册</button>
+          </div>
+
+          <div class="login-panels">
+            <section class="login-panel" data-panel="login" aria-labelledby="tab-login">
+              <h1 class="login-title" id="tab-login">登录至 Lemon </h1>
+              <form id="login-form" class="login-form" novalidate>
+                <label class="login-label" for="username">你的用户名</label>
+                <input
+                  id="username"
+                  name="username"
+                  type="text"
+                  class="login-input"
+                  placeholder="请输入用户名"
+                  autocomplete="username"
+                  required
+                />
+
+                <label class="login-label" for="password">你的密码</label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  class="login-input"
+                  placeholder="请输入密码"
+                  autocomplete="current-password"
+                  required
+                />
+
+                <label class="login-remember">
+                  <input id="remember" type="checkbox" />
+                  <span>不保存我的登录状态</span>
+                </label>
+
+                <button type="submit" class="login-submit">登录</button>
+                <p class="login-message" role="alert" data-message="login"></p>
+              </form>
+            </section>
+
+            <section class="login-panel is-hidden" data-panel="register" aria-labelledby="tab-register">
+              <h1 class="login-title" id="tab-register">立即创建你的 Lemon  账号</h1>
+              <form id="register-form" class="login-form" novalidate>
+                <label class="login-label" for="register-username">设置用户名</label>
+                <input
+                  id="register-username"
+                  name="username"
+                  type="text"
+                  class="login-input"
+                  placeholder="请输入 2-20 位用户名"
+                  autocomplete="username"
+                  minlength="2"
+                  maxlength="20"
+                  required
+                />
+                <p class="login-tip" data-tip="username"></p>
+
+                <label class="login-label" for="register-password">设置密码</label>
+                <input
+                  id="register-password"
+                  name="password"
+                  type="password"
+                  class="login-input"
+                  placeholder="请输入 6-64 位密码"
+                  autocomplete="new-password"
+                  minlength="6"
+                  maxlength="64"
+                  required
+                />
+
+                <label class="login-label" for="register-confirm">确认密码</label>
+                <input
+                  id="register-confirm"
+                  name="confirm"
+                  type="password"
+                  class="login-input"
+                  placeholder="再次输入密码"
+                  autocomplete="new-password"
+                  minlength="6"
+                  maxlength="64"
+                  required
+                />
+
+                <button type="submit" class="login-submit">立即注册</button>
+                <p class="login-message" role="alert" data-message="register"></p>
+              </form>
+            </section>
+          </div>
+        </div>
+<!-- 
+        <div class="login-aside">
+          <div class="login-question">还没有 Lemon  账号？</div>
+          <a class="login-register" href="#register">立即注册</a> 
+        </div> -->
+      </section>
+
+      <!-- <section class="login-partners">
+        <span>旗下站点</span>
+        <span class="separator"></span>
+        <img src="https://bgm.tv/img/logos/Lemon .svg" alt="Lemon " />
+        <img src="https://bgm.tv/img/logos/doujin.svg" alt="天窗同人志" />
+        <img src="https://bgm.tv/img/logos/chobits.svg" alt="Chobits" />
+      </section> -->
+    </main>
+
+    <footer class="site-footer">
+      <p>© <span id="footer-year"></span> Lemon 柠檬acg网站导航站 · All Rights Reserved.</p>
+    </footer>
+  </body>
+</html>
+
+

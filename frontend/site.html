@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN" :data-theme="theme">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>站点详情 - Lemon 柠檬acg网站导航站</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./ind.css" />
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.7.7/dist/axios.min.js"></script>
+</head>
+<body>
+  <div id="siteApp" v-cloak>
+    <header class="topbar">
+      <div
+        class="brand"
+        role="link"
+        tabindex="0"
+        @click="goHome"
+        @keydown.enter.prevent="goHome"
+        @keydown.space.prevent="goHome"
+      >
+        <span class="brand-name">Lemon</span> 柠檬acg网站导航站
+      </div>
+      <div class="searchbar">
+        <div class="search-scope">{{activeCategoryLabel}}</div>
+        <input
+          class="search-input"
+          v-model.trim="ui.searchQuery"
+          type="text"
+          placeholder="搜索站点名称 / 描述 / 链接"
+          @keyup.enter.prevent
+        />
+        <button class="search-btn" @click.prevent>🔍</button>
+      </div>
+      <nav class="actions">
+        <template v-if="!state.token">
+          <div class="auth-buttons">
+            <button class="btn-login" @click="openLoginPage">登录</button>
+            <button class="btn-register" @click="openRegisterPage">注册</button>
+          </div>
+        </template>
+        <template v-else>
+          <button type="button" class="user-pill" @click="openProfile" aria-label="编辑个人资料">
+            <span class="user-pill__avatar">
+              <img :src="userAvatar" alt="用户头像" @error="handleUserAvatarError" />
+            </span>
+            <span class="user-pill__name">{{state.user.username || '我的资料'}}</span>
+          </button>
+          <button class="ghost" @click="logout">退出</button>
+        </template>
+        <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+          <span v-if="isDarkMode">☀️</span>
+          <span v-else>🌙</span>
+        </button>
+      </nav>
+      <button class="hamburger-btn" @click="ui.showDrawer = !ui.showDrawer" aria-label="打开菜单">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </header>
+
+    <!-- Drawer Menu -->
+    <div class="drawer-overlay" v-if="ui.showDrawer" @click="ui.showDrawer = false"></div>
+    <div class="drawer" :class="{ 'drawer--open': ui.showDrawer }">
+      <div class="drawer-header">
+        <h3>菜单</h3>
+        <button class="drawer-close" @click="ui.showDrawer = false">×</button>
+      </div>
+      <div class="drawer-content">
+        <div class="searchbar">
+          <div class="search-scope">{{activeCategoryLabel}}</div>
+          <input
+            class="search-input"
+            v-model.trim="ui.searchQuery"
+            type="text"
+            placeholder="搜索站点名称 / 描述 / 链接"
+            @keyup.enter.prevent
+          />
+          <button class="search-btn" @click.prevent>🔍</button>
+        </div>
+        <nav class="actions">
+          <template v-if="!state.token">
+            <div class="auth-buttons">
+              <button class="btn-login" @click="openLoginPage">登录</button>
+              <button class="btn-register" @click="openRegisterPage">注册</button>
+            </div>
+          </template>
+          <template v-else>
+            <button type="button" class="user-pill" @click="openProfile" aria-label="编辑个人资料">
+              <span class="user-pill__avatar">
+                <img :src="userAvatar" alt="用户头像" @error="handleUserAvatarError" />
+              </span>
+              <span class="user-pill__name">{{state.user.username || '我的资料'}}</span>
+            </button>
+            <div class="drawer-actions-row">
+              <button class="ghost" @click="logout">退出</button>
+              <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+                <span v-if="isDarkMode">☀️</span>
+                <span v-else>🌙</span>
+              </button>
+            </div>
+          </template>
+          <div class="drawer-actions-row" v-if="!state.token">
+            <button class="theme-toggle" @click="toggleTheme" :title="isDarkMode ? '切换到浅色模式' : '切换到深色模式'">
+              <span v-if="isDarkMode">☀️</span>
+              <span v-else>🌙</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </div>
+
+    <main class="content site-detail-page">
+      <div class="breadcrumb-row">
+        <button class="ghost" @click="goHome">← 返回首页</button>
+      </div>
+
+      <div class="site-detail-card soft-card">
+        <div class="list-state" v-if="ui.loading">正在加载站点详情…</div>
+        <div class="list-state list-state--error" v-else-if="ui.message">{{ui.message}}</div>
+
+        <template v-else-if="siteDetail.site">
+          <div class="site-dialog__summary site-detail__summary">
+            <div class="site-dialog__left">
+              <div class="site-dialog__title">
+                <div class="site-dialog__logo">
+                  <img :src="getLogoSrc(siteDetail.site.logoUrl)" @error="handleLogoError" alt="logo" />
+                </div>
+                <div class="site-title-group">
+                  <div class="site-title-row">
+                    <strong>{{siteDetail.site.name}}</strong>
+                    <span v-if="siteDetail.site.alias" class="muted">（{{siteDetail.site.alias}}）</span>
+                  </div>
+                  <p class="muted site-dialog__url">{{siteDetail.site.url}}</p>
+                  <p class="muted site-dialog__url">{{siteDetail.site.description}}</p>
+                </div>
+              </div>
+             
+              <div class="site-dialog__meta">
+                <span
+                  class="badge site-rating-badge"
+                  v-if="Number.isFinite(siteDetail.site.avgRating)"
+                >
+                  评分：{{siteDetail.site.avgRating.toFixed(1)}} / 5 · {{siteDetail.site.reviewCount || 0}} 条
+                </span>
+                <span class="badge">分类：{{siteDetail.site.category}}</span>
+              </div>
+            </div>
+            <div class="site-dialog__actions">
+              <button class="ghost" @click="openExternal(siteDetail.site.url)">访问</button>
+              <button v-if="state.token" @click="addFav(siteDetail.site.id)">加入收藏</button>
+              <!-- <button class="ghost" @click="scrollToForm">评论</button> -->
+            </div>
+          </div>
+
+          <div class="site-dialog__reviews">
+            <h3>所有评论</h3>
+            <div v-if="!siteDetail.reviews.length" class="muted">暂无评论</div>
+            <template v-else>
+              <div class="review-item comment" v-for="(r, index) in visibleReviews" :key="r.id">
+                <div class="comment-avatar">
+                  <img :src="getUserAvatar(r.user?.avatarUrl)" @error="handleUserAvatarError" alt="avatar" />
+                </div>
+                <div class="comment-main">
+                  <div class="comment-meta">
+                    <div class="comment-meta__left">
+                      <span class="comment-user link" @click="openUserProfile(r.user)">{{r.user?.username || '用户'}}</span>
+                      <span class="reply-to" v-if="r.parentUser">@{{r.parentUser.username || '用户'}}</span>
+                      <span class="comment-time muted">{{formatDate(r.createdAt || r.created_at)}}</span>
+                      
+                    </div>
+                    <div class="comment-actions">
+                      <span class="comment-badge" v-if="r.rating">评分 {{r.rating}}</span>
+                      <button class="ghost" v-if="state.token" @click="setReviewTarget(r)">回复</button>
+                      <button class="ghost" v-if="isAdmin || r.user?.id===state.user.id" @click="deleteReview(r)">删除</button>
+                    </div>
+                  </div>
+                  <p class="comment-body">
+                    {{r.content}}
+                  </p>
+                  <div class="reply-children" v-if="(r.children || []).length">
+                    <div class="reply-item comment reply-child" v-for="child in r.children" :key="child.id">
+                      <div class="comment-avatar">
+                        <img :src="getUserAvatar(child.user?.avatarUrl)" @error="handleUserAvatarError" alt="avatar" />
+                      </div>
+                      <div class="comment-main">
+                        <div class="comment-meta">
+                          <div class="comment-meta__left">
+                           <div>
+                            <span class="comment-user link" @click="openUserProfile(child.user)">{{child.user?.username || '用户'}}</span>
+                            <span class="reply-to" v-if="child.parentUser">@{{child.parentUser.username || '用户'}}</span>
+                           </div>
+                            <span class="comment-time muted">{{formatDate(child.createdAt || child.created_at)}}</span>
+                          </div>
+                          <div class="comment-actions">
+                            <button class="ghost" v-if="state.token" @click="setReviewTarget(child)">回复</button>
+                            <button class="ghost" v-if="isAdmin || child.user?.id===state.user.id" @click="deleteReview(child)">删除</button>
+                          </div>
+                        </div>
+                        <p class="comment-body">
+                          {{child.content}}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="review-toggle" v-if="siteDetail.reviews.length > 5">
+                <button class="ghost" @click="toggleReviewsExpanded">
+                  {{ui.reviewsExpanded ? '收起评论' : `展开更多评论 (${siteDetail.reviews.length - 5} 条)`}}
+                </button>
+              </div>
+            </template>
+          </div>
+
+          <div class="site-dialog__review" id="review-form">
+            <template v-if="state.token"> 
+              <div class="review-form">
+                <div class="reply-target" v-if="siteDetail.reviewTarget">
+                  回复 @{{siteDetail.reviewTarget.username}}
+                  <button class="ghost" @click="clearReviewTarget">取消</button>
+                </div>
+                <div class="review-row" v-if="!siteDetail.reviewTarget">
+                  <label>评分（1-5）</label>
+                  <input class="pill-input" type="number" min="1" max="5" v-model.number="siteDetail.newReview.rating" />
+                </div>
+                <label>评论</label>
+                <textarea
+                  class="soft-card"
+                  rows="3"
+                  v-model.trim="siteDetail.newReview.content"
+                  :placeholder="siteDetail.reviewTarget ? '回复 '+siteDetail.reviewTarget.username : '分享你的看法'"
+                ></textarea>
+                <div class="row review-actions">
+                  <button @click="submitReview">{{siteDetail.reviewTarget ? '发送回复' : '提交'}}</button>
+                  <span class="muted">{{siteDetail.message}}</span>
+                </div>
+              </div>
+            </template>
+            <div class="muted" v-else>
+              登录后可进行评分与评论。
+              <button class="ghost inline" @click="openLoginPage">去登录</button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </main>
+
+    <div class="toast" :class="{ 'toast--show': ui.toast.show, 'toast--success': ui.toast.type === 'success', 'toast--error': ui.toast.type === 'error' }">
+      <span class="toast-icon" v-if="ui.toast.type === 'success'">✓</span>
+      <span class="toast-icon" v-if="ui.toast.type === 'error'">✕</span>
+      <span class="toast-message">{{ui.toast.message}}</span>
+    </div>
+  </div>
+
+  <style>
+    [v-cloak] { display: none; }
+    .site-detail-page { max-width: 980px; margin: 0 auto; }
+    .site-detail-card { padding: 24px; }
+    .breadcrumb-row { margin-bottom: 12px; }
+    .site-detail__summary { margin-bottom: 16px; }
+    .site-dialog__reviews { margin-top: 12px; }
+    #review-form { margin-top: 20px; }
+  </style>
+
+  <script src="./site.js"></script>
+</body>
+</html>
+

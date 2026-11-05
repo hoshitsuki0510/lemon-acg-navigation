@@ -1,0 +1,481 @@
+/*! CSS Used from: https://bangumi.tv/css/dist/bangumi.min.css?r698 */
+div,
+dl,
+dt,
+form,
+h2,
+h3,
+input,
+li,
+p,
+ul {
+    margin: 0;
+    padding: 0;
+}
+
+input {
+    vertical-align: baseline;
+}
+
+input[type=password],
+input[type=text] {
+    background: #fff;
+    color: #000;
+    font-size: 12px;
+    outline: 0;
+}
+
+html[data-theme=dark] input[type=password],
+html[data-theme=dark] input[type=text] {
+    background: #303132;
+    color: #e0e0e1;
+}
+
+label {
+    cursor: pointer;
+}
+
+ul {
+    list-style: none;
+}
+
+.clearit:after {
+    content: ".";
+    display: block;
+    height: 0;
+    clear: both;
+    visibility: hidden;
+}
+
+.clearit {
+    zoom: 1;
+}
+
+.rr {
+    float: right;
+}
+
+a:active,
+a:link,
+a:visited {
+    text-decoration: none;
+    color: #444;
+}
+
+html[data-theme=dark] a:active,
+html[data-theme=dark] a:link,
+html[data-theme=dark] a:visited {
+    color: #eee;
+}
+
+@media (hover: hover) {
+    a:hover {
+        text-decoration: none;
+        color: #02a3fb;
+    }
+
+    html[data-theme=dark] a:hover {
+        color: #02a3fb;
+    }
+}
+
+a.btnBlue {
+    box-sizing: border-box;
+    background: #f09199;
+    margin: 5px 0;
+    padding: 5px 25px;
+    font-size: 14px;
+    -webkit-border-radius: 50px;
+    -moz-border-radius: 50px;
+    border-radius: 50px;
+    -moz-background-clip: padding;
+    -webkit-background-clip: padding-box;
+    background-clip: padding-box;
+    line-height: 150%;
+    display: inline-block;
+    text-align: center;
+    color: #fff;
+}
+
+html[data-theme=dark] a.btnBlue {
+    color: #fff;
+}
+
+@media (hover: hover) {
+    a.btnBlue:hover {
+        color: #fff;
+        background: #369cf8;
+    }
+
+    html[data-theme=dark] a.btnBlue:hover {
+        color: #fff;
+        background: #369cf8;
+    }
+}
+
+a.btnBlue {
+    background: #369cf8;
+}
+
+html[data-theme=dark] a.btnBlue {
+    background: #369cf8;
+}
+
+@media (hover: hover) {
+    a.btnBlue:hover {
+        background: #f09199;
+    }
+
+    html[data-theme=dark] a.btnBlue:hover {
+        background: #f09199;
+    }
+}
+
+a.l,
+a.l:active,
+a.l:link,
+a.l:visited {
+    color: #0084b4;
+    border: 0;
+    text-decoration: none;
+}
+
+html[data-theme=dark] a.l,
+html[data-theme=dark] a.l:active,
+html[data-theme=dark] a.l:link,
+html[data-theme=dark] a.l:visited {
+    color: #2ea6ff;
+}
+
+@media (hover: hover) {
+    a.l:hover {
+        color: #02a3fb;
+        text-decoration: underline;
+    }
+
+    html[data-theme=dark] a.l:hover {
+        color: #02a3fb;
+    }
+}
+
+.columns {
+    padding: 0 0 10px 0;
+    width: 1000px;
+    box-sizing: border-box;
+}
+
+.column {
+    float: left;
+    box-sizing: border-box;
+}
+
+#introWrapper {
+   
+    margin: 0 0 15px 0;
+    padding: 0 0 20px 0;
+    -webkit-box-shadow: inset 0 -2px 2px rgba(0, 0, 0, .05);
+    -moz-box-shadow: inset 0 -2px 2px rgba(0, 0, 0, .05);
+    box-shadow: inset 0 -2px 2px rgba(0, 0, 0, .05);
+}
+
+ 
+
+#intro {
+    width: 980px;
+    margin: 0 auto;
+}
+
+ 
+#columnIntroA div.musume {
+    background: url("https://bangumi.tv/img/bg/bg_intro_musume.png") no-repeat;
+    width: 300px;
+    height: 215px;
+    position: absolute;
+    left: -50px;
+}
+
+#columnIntroA div.slider {
+    position: relative;
+}
+
+#columnIntroA #sliderNav {
+   
+    z-index: 2;
+  
+}
+
+#columnIntroA #sliderNav li span {
+    float: left;
+    cursor: pointer;
+    color: #999;
+    font-size: 21px;
+    padding: 5px;
+    -moz-border-radius: 5px;
+    -webkit-border-radius: 5px;
+    border-radius: 5px;
+    text-shadow: 0 -1px 1px rgba(255, 255, 255, .8);
+}
+
+html[data-theme=dark] #columnIntroA #sliderNav li span {
+    text-shadow: 0 -1px 1px rgba(0, 0, 0, .1);
+}
+
+#columnIntroA #sliderNav li span.active {
+    color: #fff;
+    text-shadow: none;
+}
+
+@media (hover: hover) {
+    #columnIntroA #sliderNav li span:hover {
+        color: #fff;
+        text-shadow: none;
+    }
+}
+
+#columnIntroB {
+    width: 290px;
+    float: right; 
+}
+
+ .loginPanel {
+     width: auto;
+    z-index: 10;
+    margin: 0 0 10px 0;
+    padding: 10px 15px;
+    background-image: -moz-linear-gradient(top, #fff 80%, #f0f0f0);
+    -webkit-box-shadow: 0 0 5px rgba(0, 0, 0, .2);
+    -moz-box-shadow: 0 0 5px rgba(0, 0, 0, .2);
+    box-shadow: 0 0 5px rgba(0, 0, 0, .2);
+    -moz-border-radius: 5px;
+    -webkit-border-radius: 5px;
+    border-radius: 5px;
+}
+
+#columnIntroB div.loginPanel h2 {
+    color: #f09199;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+#columnIntroB div.loginPanel dl {
+    margin: 10px 0 0 0;
+}
+
+#columnIntroB div.loginPanel dt {
+    min-height: 30px;
+    border: 1px solid #eee;
+    background: #fff;
+    margin: 0 0 5px 0;
+    padding: 0 5px;
+    -moz-border-radius: 5px;
+    -webkit-border-radius: 5px;
+    border-radius: 5px;
+}
+
+#columnIntroB div.loginPanel dt label {
+    float: left;
+    display: block;
+    width: 30px;
+    line-height: 30px;
+    text-align: right;
+    color: #aaa;
+}
+
+#columnIntroB div.loginPanel dt input {
+    float: left;
+    border: 0;
+    width: 200px;
+    padding: 6px 5px;
+    background: #fff;
+    -moz-box-shadow: none;
+    -webkie-box-shadow: none;
+    box-shadow: none;
+}
+
+#columnIntroB div.loginPanel dt input:focus {
+    outline: 0;
+}
+
+#columnIntroB div.loginPanel #rechaptcha_form input {
+    margin: 0;
+}
+
+#columnIntroB div.loginPanel #rechaptcha_form .input {
+    margin: 0 0 0 40px;
+}
+
+#columnIntroB .intro-login {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#columnIntroB .login-remember {
+    font-size: 12px;
+    color: #666;
+    margin: 4px 0 0 0;
+}
+
+#columnIntroB .login-remember input {
+    margin-right: 6px;
+}
+
+#columnIntroB .btnPink[disabled] {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+#columnIntroB .login-message {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #666;
+}
+
+#columnIntroB .login-message[data-state=error] {
+    color: #d45b6b;
+}
+
+#columnIntroB .login-message[data-state=success] {
+    color: #1e9c6d;
+}
+
+#columnIntroB .login-message[data-state=info] {
+    color: #369cf8;
+}
+
+#columnIntroB.column--hidden {
+    display: none;
+}
+
+input[type=password],
+input[type=text] {
+    -webkit-transition: border linear .2s, box-shadow linear .2s;
+    -moz-transition: border linear .2s, box-shadow linear .2s;
+    transition: border linear .2s, box-shadow linear .2s;
+    -webkit-box-shadow: inset 0 1px 3px rgba(0, 0, 0, .1);
+    -moz-box-shadow: inset 0 1px 3px rgba(0, 0, 0, .1);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .1);
+}
+
+input.inputtext {
+    font-size: 15px;
+    padding: 5px 5px;
+    line-height: 22px;
+    width: 98%;
+    -webkit-border-radius: 5px;
+    -moz-border-radius: 5px;
+    border-radius: 5px;
+    -moz-background-clip: padding;
+    -webkit-background-clip: padding-box;
+    background-clip: padding-box;
+    background-color: #fff;
+    color: #000;
+    border: 1px solid #d9d9d9;
+}
+
+html[data-theme=dark] input.inputtext {
+    background-color: #303132;
+    color: #e0e0e1;
+    border: 1px solid #5c5c5c;
+}
+
+input.inputtext:focus {
+    -webkit-box-shadow: inset 0 1px 3px rgba(0, 0, 0, .1), 0 0 8px rgba(240, 145, 153, .6);
+    -moz-box-shadow: inset 0 1px 3px rgba(0, 0, 0, .1), 0 0 8px rgba(240, 145, 153, .6);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .1), 0 0 8px rgba(240, 145, 153, .6);
+    border: 1px solid #d98d88 #f4a8bc #f4a8bc #d98d88;
+    background-color: #fff;
+    color: #000;
+}
+
+html[data-theme=dark] input.inputtext:focus {
+    border: 1px solid #d98d88 #f4a8bc #f4a8bc #d98d88;
+    background-color: #2f2f30;
+    color: #e0e0e1;
+}
+
+input.btnPink {
+    box-sizing: border-box;
+    display: inline-block;
+    border: 0;
+    background: var(--primary-color, #f09199);
+    color: #fff;
+    cursor: pointer;
+    margin: 5px 0;
+    padding: 6px 18px;
+    font-size: 14px;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-border-radius: 50px;
+    -moz-border-radius: 50px;
+    border-radius: 50px;
+    -moz-background-clip: padding;
+    -webkit-background-clip: padding-box;
+    background-clip: padding-box;
+}
+
+@media (hover: hover) {
+    input.btnPink:hover {
+        background: #369cf8;
+        color: #fff;
+    }
+}
+
+
+.musume {
+    background-image: url("https://bangumi.tv/img/bg/bg_intro_musume_2x.png");
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: contain;
+    aspect-ratio: 300 / 215;
+    flex: 0 0 auto;
+    height: 100%;
+    max-width: 360px;
+}
+
+
+@media (max-width:640px) {
+    .columns {
+        width: auto;
+    }
+
+    .column {
+        float: none;
+    }
+
+    #introWrapper {
+        height: auto;
+    }
+
+    #intro {
+        width: 100%;
+    }
+
+    #columnIntroA {
+        width: 100%;
+    }
+
+    .musume {
+        left: -20%;
+    }
+
+    #columnIntroA #sliderNav {
+        display: none;
+    }
+
+    #sliderSequence {
+        display: none;
+    }
+
+    #columnIntroB {
+        float: none;
+        margin: 0 auto;
+    }
+
+ 
+  .loginPanel {
+    width: 80%;
+    margin: 0 auto;
+    margin-bottom: 10px;
+  }
+}
