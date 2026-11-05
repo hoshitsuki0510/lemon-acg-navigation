@@ -1,23 +1,8 @@
-// 主题切换功能
-const THEME_KEY = 'theme';
-const DEFAULT_THEME = 'light'; // 默认浅色模式
-
-function getStoredTheme() {
-  return localStorage.getItem(THEME_KEY) || DEFAULT_THEME;
-}
-
-function storeTheme(theme) {
-  localStorage.setItem(THEME_KEY, theme);
-}
+const { getStoredTheme, storeTheme } = LemonShared;
 
 function applyTheme(theme) {
-  const html = document.documentElement;
-  if (theme === 'dark') {
-    html.setAttribute('data-theme', 'dark');
-  } else {
-    html.removeAttribute('data-theme');
-  }
-  
+  LemonShared.applyTheme(theme);
+
   // 更新按钮文本和图标
   const themeIcon = document.getElementById('theme-icon');
   const themeText = document.getElementById('theme-text');
@@ -65,9 +50,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const loginSubmitBtn = loginForm?.querySelector('.login-submit');
   const registerSubmitBtn = registerForm?.querySelector('.login-submit');
 
-  const TOKEN_KEY = 'token';
-  const USER_KEY = 'user';
-
   const setMessage = (el, text, state = '') => {
     if (!el) return;
     el.textContent = text;
@@ -80,16 +62,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const storeAuth = (token, user, persist = true) => {
     if (!token) return;
-    const primary = persist ? localStorage : sessionStorage;
-    const secondary = persist ? sessionStorage : localStorage;
-    primary.setItem(TOKEN_KEY, token);
-    secondary.removeItem(TOKEN_KEY);
-    if (user && typeof user === 'object' && Object.keys(user).length) {
-      primary.setItem(USER_KEY, JSON.stringify(user));
-    } else {
-      primary.removeItem(USER_KEY);
-    }
-    secondary.removeItem(USER_KEY);
+    // Preserve the login form's stricter validation before using shared storage.
+    const storedUser = user && typeof user === 'object' ? user : {};
+    LemonShared.storeAuth(token, storedUser, persist);
   };
 
   const syncHash = (tab) => {

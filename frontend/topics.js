@@ -9,72 +9,14 @@ const API = {
   userProfile: (id) => axios.get(`/api/users/${id}`)
 };
 
-const TOKEN_KEY = 'token';
-const USER_KEY = 'user';
-const THEME_KEY = 'theme';
-const DEFAULT_THEME = 'light';
+const {
+  getStoredToken, getStoredUser, storeAuth, clearStoredAuth,
+  isTokenPersisted, updateStoredUser, auth,
+  getStoredTheme, storeTheme, applyTheme, normalizeProfileField
+} = LemonShared;
 
-function getStoredToken(){
-  return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
-}
-function getStoredUser(){
-  const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
-  if(!raw) return {};
-  try{ return JSON.parse(raw); }catch{ return {}; }
-}
-function isTokenPersisted(){
-  return Boolean(localStorage.getItem(TOKEN_KEY));
-}
-function storeAuth(token, user = {}, persist = true){
-  const primary = persist ? localStorage : sessionStorage;
-  const secondary = persist ? sessionStorage : localStorage;
-  primary.setItem(TOKEN_KEY, token);
-  secondary.removeItem(TOKEN_KEY);
-  if(user && Object.keys(user).length){
-    primary.setItem(USER_KEY, JSON.stringify(user));
-  }else{
-    primary.removeItem(USER_KEY);
-  }
-  secondary.removeItem(USER_KEY);
-}
-function clearStoredAuth(){
-  localStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  sessionStorage.removeItem(USER_KEY);
-}
-function auth(){
-  const token = getStoredToken();
-  return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
-}
-function getStoredTheme() {
-  return localStorage.getItem(THEME_KEY) || DEFAULT_THEME;
-}
-function storeTheme(theme) {
-  localStorage.setItem(THEME_KEY, theme);
-}
-function applyTheme(theme) {
-  const html = document.documentElement;
-  if (theme === 'dark') {
-    html.setAttribute('data-theme', 'dark');
-  } else {
-    html.removeAttribute('data-theme');
-  }
-}
 applyTheme(getStoredTheme());
-
-let hasAuthRedirect = false;
-axios.interceptors.response.use(
-  (res) => res,
-  (err) => {
-    if(err?.response?.status === 401 && !hasAuthRedirect){
-      hasAuthRedirect = true;
-      clearStoredAuth();
-      window.location.href = 'login.html#login';
-    }
-    return Promise.reject(err);
-  }
-);
+LemonShared.installAuthRedirect({ loginUrl: 'login.html#login', reloadOnLoginPage: false });
 
 new Vue({
   el: '#app',
@@ -160,13 +102,7 @@ new Vue({
         this.sitesLoading = false;
       }
     },
-    formatDate(dateLike){
-      if(!dateLike) return '--';
-      const d = new Date(dateLike);
-      if(Number.isNaN(d.getTime())) return '--';
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    },
+    formatDate: LemonShared.formatDate,
     goHome(){
       window.location.href = 'index.html';
     },
@@ -181,9 +117,6 @@ new Vue({
     },
     openRegisterPage(){
       window.location.href = 'login.html#register';
-    },
-    goTopicsList(){
-      window.location.href = 'topics.html';
     },
     async fetchTopics(){
       this.topicsLoading = true;
@@ -326,40 +259,9 @@ new Vue({
     goTopicsList(){
       window.location.href = 'topics.html';
     },
-    normalizeReplies(list, parentUser = null){
-      if(!Array.isArray(list)) return [];
-      return list.map(r => {
-        const current = {
-          ...r,
-          parentUser: parentUser || null
-        };
-        current.children = this.normalizeReplies(r.children || [], current.user || parentUser);
-        return current;
-      });
-    },
-    findReplyById(list, id){
-      if(!Array.isArray(list)) return null;
-      for(const r of list){
-        if(r.id === id) return r;
-        const found = this.findReplyById(r.children || [], id);
-        if(found) return found;
-      }
-      return null;
-    },
-    removeReplyById(list, id){
-      if(!Array.isArray(list)) return false;
-      for(let i=0; i<list.length; i++){
-        const r = list[i];
-        if(r.id === id){
-          list.splice(i, 1);
-          return true;
-        }
-        if(this.removeReplyById(r.children || [], id)){
-          return true;
-        }
-      }
-      return false;
-    },
+    normalizeReplies: LemonShared.normalizeReplies,
+    findReplyById: LemonShared.findReplyById,
+    removeReplyById: LemonShared.removeReplyById,
     async openUserProfile(user){
       const id = typeof user === 'object' ? user.id : Number(user);
       if(!id) return;
