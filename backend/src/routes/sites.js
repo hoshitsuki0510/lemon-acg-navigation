@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { query } from '../db.js';
 import { authRequired } from '../middleware/auth.js';
+import { buildTree, mapUser } from '../discussion.js';
 
 const router = Router();
 
@@ -17,40 +18,6 @@ function mapSite(row) {
     avgRating: row.avgRating ? Number(row.avgRating) : 0,
     reviewCount: row.reviewCount ? Number(row.reviewCount) : 0
   };
-}
-
-function mapUser(row) {
-  return {
-    id: row.user_id,
-    username: row.username,
-    avatarUrl: row.avatar_url,
-    signature: row.signature,
-    role: row.role
-  };
-}
-
-function buildReviewTree(rows = []) {
-  const byId = new Map();
-  rows.forEach((r) => {
-    byId.set(r.id, {
-      id: r.id,
-      rating: r.rating,
-      content: r.content,
-      createdAt: r.created_at,
-      parentId: r.parent_review_id || null,
-      user: mapUser(r),
-      children: []
-    });
-  });
-  const roots = [];
-  byId.forEach((review) => {
-    if (review.parentId && byId.has(review.parentId)) {
-      byId.get(review.parentId).children.push(review);
-    } else {
-      roots.push(review);
-    }
-  });
-  return roots;
 }
 
 // 获取站点列表（可选分类）
@@ -126,7 +93,7 @@ router.get('/:id/reviews', async (req, res) => {
      ORDER BY r.id ASC`,
     [siteId]
   );
-  return res.json(buildReviewTree(reviews));
+  return res.json(buildTree(reviews, row => ({ parentId: row.parent_review_id, rating: row.rating })));
 });
 
 // 提交评论/回复
@@ -160,7 +127,7 @@ router.post(
       }
     }
 
-    await query(
+    const result = await query(
       `INSERT INTO site_reviews (site_id, user_id, parent_review_id, rating, content)
        VALUES (?, ?, ?, ?, ?)`,
       [siteId, req.user.id, parentId, parentId ? null : rating, content]
@@ -169,10 +136,8 @@ router.post(
       `SELECT r.id, r.rating, r.content, r.created_at, r.parent_review_id, u.id AS user_id, u.username, u.avatar_url, u.signature, u.role
        FROM site_reviews r
        JOIN users u ON u.id = r.user_id
-       WHERE r.site_id = ? AND r.user_id = ?
-       ORDER BY r.id DESC
-       LIMIT 1`,
-      [siteId, req.user.id]
+       WHERE r.id = ?`,
+      [result.insertId]
     );
     const row = rows[0];
     return res.status(201).json({

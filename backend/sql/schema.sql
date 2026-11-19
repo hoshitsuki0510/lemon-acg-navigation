@@ -9,6 +9,13 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS user_avatars (
+  user_id INT PRIMARY KEY,
+  filename VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  image MEDIUMBLOB NOT NULL,
+  CONSTRAINT fk_avatar_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS sites (
   id INT PRIMARY KEY AUTO_INCREMENT,
   category ENUM('wiki','source','forum','news') NOT NULL,

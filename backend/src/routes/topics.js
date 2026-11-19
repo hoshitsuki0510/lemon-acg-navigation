@@ -2,42 +2,9 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { query } from '../db.js';
 import { authRequired, adminRequired } from '../middleware/auth.js';
+import { buildTree, mapUser } from '../discussion.js';
 
 const router = Router();
-
-function mapUser(row) {
-  return {
-    id: row.user_id,
-    username: row.username,
-    avatarUrl: row.avatar_url,
-    signature: row.signature,
-    role: row.role
-  };
-}
-
-function buildReplyTree(rows = []) {
-  const byId = new Map();
-  rows.forEach((r) => {
-    byId.set(r.id, {
-      id: r.id,
-      content: r.content,
-      createdAt: r.created_at,
-      parentId: r.parent_reply_id || null,
-      user: mapUser(r),
-      children: []
-    });
-  });
-
-  const roots = [];
-  byId.forEach((reply) => {
-    if (reply.parentId && byId.has(reply.parentId)) {
-      byId.get(reply.parentId).children.push(reply);
-    } else {
-      roots.push(reply);
-    }
-  });
-  return roots;
-}
 
 // 话题列表
 router.get('/', async (_req, res) => {
@@ -119,7 +86,7 @@ router.get('/:id', async (req, res) => {
     content: topics[0].content,
     createdAt: topics[0].created_at,
     user: mapUser(topics[0]),
-    replies: buildReplyTree(replies)
+    replies: buildTree(replies, row => ({ parentId: row.parent_reply_id }))
   });
 });
 

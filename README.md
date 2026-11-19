@@ -2,7 +2,7 @@
 
 一个 ACG 网站导航与交流项目，支持分类浏览、搜索、收藏、站点评分和评论、话题讨论、个人资料与头像管理。
 
-项目最初通过 vibe coding 完成，目前进行渐进式维护。本轮仅整理公共逻辑和版本管理，保留原有页面、样式、文案、交互与接口行为。
+项目采用渐进式维护。此次更新后端头像存储及评论逻辑，保留原有页面、样式和交互。
 
 ## 技术与结构
 
@@ -18,13 +18,14 @@ frontend/
   topics.html / topics.js    话题列表、详情与回复
   shared.js                 登录存储、主题、401 处理、日期与评论树工具
   styles.css / ind.css       原有样式
-  src/uploads/              原有图片及运行时头像文件
+  src/uploads/              编号图片及旧版上传文件（继续按原地址提供）
 backend/
   src/server.js             API 与前端静态文件服务入口
   src/db.js                 数据库初始化与连接池
   src/middleware/auth.js    登录与管理员权限检查
   src/routes/               auth、sites、topics、users 接口
-  sql/schema.sql            6 张业务表
+  sql/schema.sql            7 张业务表，含新版头像表 user_avatars
+  test/integration.mjs      独立数据库上的 HTTP 集成测试
   sql/seed.sql              站点初始数据
   .env.example              本地配置示例
 tests/                     前端行为回归测试
@@ -86,6 +87,14 @@ LEMON_SOURCE_REF=baseline-v0.1.0 npm test
 
 该命令需要本地存在完整基线提交及标签；普通 `npm test` 不依赖 Git 历史。
 
+要验证后端，先用独立的本地测试库启动服务，再运行 `LEMON_TEST_URL=http://127.0.0.1:<测试端口> node backend/test/integration.mjs`（替换端口）。脚本创建测试账号及讨论数据。可选回滚测试要求该服务使用本地 MySQL 8 的 `lemon_qa` 数据库，并设置 `LEMON_QA_MYSQL_PORT`、`LEMON_QA_MYSQL_USER`、`LEMON_QA_MYSQL_PASSWORD`；测试临时添加并移除一个仅约束本次账号的 CHECK，需要 ALTER 权限。
+
+## 头像升级与回退
+
+首次启动新版前，备份原数据库、配置和旧上传目录。启动时自动创建 `user_avatars`，无需移动旧图片。新上传由 Multer 2 接收、Sharp 解码重编码；SVG 转为 PNG，GIF/WebP 支持动画。新头像内容与资料地址在同一数据库事务中更新。
+
+`backup/pre-backend-hardening-20261119` 是修改前的代码标签，不含数据库、本地配置或未纳入 Git 的图片。旧代码可以读取旧图片，但无法提供新版 `/api/auth/avatars/` 地址。若升级后已有上传，完整还原升级前状态需在停写后同时恢复对应数据备份；若要保留升级后的数据，须先另存数据、迁移新版头像及地址，再切换代码和依赖。
+
 ## 维护约定与版本管理
 
 - 每次修改同步更新 [开发记录](开发记录.md)，记录目的、涉及文件、验证结果、版本定位和后续事项；历史详细验证见 [VALIDATION.md](VALIDATION.md)。
@@ -95,4 +104,4 @@ LEMON_SOURCE_REF=baseline-v0.1.0 npm test
 - 新修改使用独立分支、小步提交；代码修改提交前运行 `npm test` 并检查差异，纯文档修改检查内容、链接及差异即可。
 - `.env`、依赖、系统文件和按当前规则生成的头像文件由 `.gitignore` 排除；原有编号图片仍受版本管理。
 - `shared.js` 必须先于各页面脚本加载。登录页保留原有图标处理和更严格的表单数据校验，话题页保留 `login.html#login` 的失效跳转。
-- 本轮保持依赖版本与后端业务代码不变。依赖升级、数据库迁移和 UI 调整应另行验证。
+- 切换后端版本后，使用该版本的锁文件执行 `npm ci --prefix backend`，再重启服务。
