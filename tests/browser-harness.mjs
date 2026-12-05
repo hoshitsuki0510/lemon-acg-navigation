@@ -52,7 +52,7 @@ export function loadPage(page, { local = {}, session = {}, pathname = `/${page}`
     reload() { navigations.push('reload'); }
   };
   const context = vm.createContext({
-    console, URLSearchParams, setTimeout: () => 0, clearTimeout() {},
+    console, URL, URLSearchParams, setTimeout: () => 0, clearTimeout() {},
     localStorage: storage(local), sessionStorage: storage(session), location,
     history: { replaceState() {} }, addEventListener() {},
     document: {

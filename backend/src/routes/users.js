@@ -1,14 +1,13 @@
+import { route, validateId } from '../http.js';
 import { Router } from 'express';
 import { query } from '../db.js';
 
 const router = Router();
+router.param('id', validateId);
 
 // 获取公开用户资料
-router.get('/:id', async (req, res) => {
+router.get('/:id', route(async (req, res) => {
   const userId = Number(req.params.id);
-  if (!Number.isInteger(userId) || userId <= 0) {
-    return res.status(400).json({ message: '无效的用户ID' });
-  }
   const rows = await query(
     'SELECT id, username, avatar_url AS avatarUrl, signature, role, created_at AS createdAt FROM users WHERE id = ?',
     [userId]
@@ -31,7 +30,7 @@ router.get('/:id', async (req, res) => {
     ...rows[0],
     topics
   });
-});
+}));
 
 export default router;
 

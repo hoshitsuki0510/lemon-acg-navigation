@@ -79,10 +79,10 @@ npm test
 
 测试从实际 HTML 中按顺序加载本地脚本，在模拟浏览器存储、Vue 和 Axios 的环境中检查：登录存储的持久/临时切换、退出登录、401 跳转、主题切换、日期格式、评论树查找/删除、登录表单错误与注册行为。该测试不连接数据库，也不替代真实浏览器和后端集成检查。
 
-要让同一组测试运行原始版本的前端代码，可使用保留的 Git 标签（macOS/Linux）：
+要在原始代码上复跑原有的 28 项兼容性测试，可使用保留的 Git 标签（macOS/Linux）；新增的边界测试针对修复后的行为：
 
 ```sh
-LEMON_SOURCE_REF=baseline-v0.1.0 npm test
+LEMON_SOURCE_REF=baseline-v0.1.0 node --test tests/frontend.test.mjs
 ```
 
 该命令需要本地存在完整基线提交及标签；普通 `npm test` 不依赖 Git 历史。

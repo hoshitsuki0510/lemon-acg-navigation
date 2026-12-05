@@ -217,8 +217,8 @@
         </div>
 
         <div v-if="topicDialog.loading">加载中…</div>
+        <div v-else-if="!topicDialog.topic && topicDialog.message" class="list-state--error">{{topicDialog.message}}</div>
         <div v-else-if="topicDialog.topic" class="topic-detail">
-          <div v-if="topicDialog.message" class="list-state--error">{{topicDialog.message}}</div>
           <div class="topic-body">
             <div class="topic-meta">
               <span class="link" @click="openUserProfile(topicDialog.topic.user)">{{topicDialog.topic.user?.username}}</span>

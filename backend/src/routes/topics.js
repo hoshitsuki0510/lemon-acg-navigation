@@ -1,13 +1,17 @@
+import { route, checked, validateId, contentField, parentField } from '../http.js';
 import { Router } from 'express';
-import { body, validationResult } from 'express-validator';
+import { body } from 'express-validator';
 import { query } from '../db.js';
 import { authRequired, adminRequired } from '../middleware/auth.js';
 import { buildTree, mapUser } from '../discussion.js';
 
 const router = Router();
+router.param('id', validateId);
+router.param('topicId', validateId);
+router.param('replyId', validateId);
 
 // 话题列表
-router.get('/', async (_req, res) => {
+router.get('/', route(async (_req, res) => {
   const rows = await query(
     `SELECT t.id, t.title, t.content, t.created_at, u.id AS user_id, u.username, u.avatar_url, u.signature, u.role,
             (SELECT COUNT(*) FROM topic_replies r WHERE r.topic_id = t.id) AS replyCount
@@ -25,17 +29,16 @@ router.get('/', async (_req, res) => {
     user: mapUser(row)
   }));
   return res.json(data);
-});
+}));
 
 // 创建话题
 router.post(
   '/',
   authRequired,
-  body('title').trim().isLength({ min: 2, max: 200 }),
-  body('content').trim().isLength({ min: 1 }),
-  async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  body('title').isString().bail().trim().isLength({ min: 2, max: 200 }),
+  contentField(),
+  checked,
+  route(async (req, res) => {
     const { title, content } = req.body;
     const result = await query('INSERT INTO topics (user_id, title, content) VALUES (?, ?, ?)', [
       req.user.id,
@@ -49,6 +52,7 @@ router.post(
       [id]
     );
     const row = rows[0];
+    if (!row) return res.status(409).json({ message: '记录已变更，请刷新' });
     return res.status(201).json({
       id: row.id,
       title: row.title,
@@ -57,15 +61,12 @@ router.post(
       replyCount: 0,
       user: mapUser(row)
     });
-  }
+  })
 );
 
 // 话题详情 + 回复
-router.get('/:id', async (req, res) => {
+router.get('/:id', route(async (req, res) => {
   const topicId = Number(req.params.id);
-  if (!Number.isInteger(topicId) || topicId <= 0) {
-    return res.status(400).json({ message: '无效的ID' });
-  }
   const topics = await query(
     `SELECT t.id, t.title, t.content, t.created_at, u.id AS user_id, u.username, u.avatar_url, u.signature, u.role
      FROM topics t JOIN users u ON u.id = t.user_id WHERE t.id = ?`,
@@ -88,34 +89,27 @@ router.get('/:id', async (req, res) => {
     user: mapUser(topics[0]),
     replies: buildTree(replies, row => ({ parentId: row.parent_reply_id }))
   });
-});
+}));
 
 // 删除话题（仅管理员）
-router.delete('/:id', authRequired, adminRequired, async (req, res) => {
+router.delete('/:id', authRequired, adminRequired, route(async (req, res) => {
   const topicId = Number(req.params.id);
-  if (!Number.isInteger(topicId) || topicId <= 0) {
-    return res.status(400).json({ message: '无效的ID' });
-  }
   const result = await query('DELETE FROM topics WHERE id = ?', [topicId]);
   if (!result.affectedRows) {
     return res.status(404).json({ message: '话题不存在' });
   }
   return res.json({ message: '已删除' });
-});
+}));
 
 // 回复
 router.post(
   '/:id/replies',
   authRequired,
-  body('content').trim().isLength({ min: 1 }),
-  body('parentId').optional({ checkFalsy: true }).isInt({ min: 1 }),
-  async (req, res) => {
+  contentField(),
+  parentField(),
+  checked,
+  route(async (req, res) => {
     const topicId = Number(req.params.id);
-    if (!Number.isInteger(topicId) || topicId <= 0) {
-      return res.status(400).json({ message: '无效的ID' });
-    }
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
     const topicRows = await query('SELECT id FROM topics WHERE id = ?', [topicId]);
     if (!topicRows.length) return res.status(404).json({ message: '话题不存在' });
@@ -141,6 +135,7 @@ router.post(
       [id]
     );
     const row = rows[0];
+    if (!row) return res.status(409).json({ message: '记录已变更，请刷新' });
     return res.status(201).json({
       id: row.id,
       content: row.content,
@@ -148,16 +143,13 @@ router.post(
       parentId: row.parent_reply_id,
       user: mapUser(row)
     });
-  }
+  })
 );
 
 // 删除回复（管理员或本人）
-router.delete('/:topicId/replies/:replyId', authRequired, async (req, res) => {
+router.delete('/:topicId/replies/:replyId', authRequired, route(async (req, res) => {
   const topicId = Number(req.params.topicId);
   const replyId = Number(req.params.replyId);
-  if (!Number.isInteger(topicId) || !Number.isInteger(replyId)) {
-    return res.status(400).json({ message: '无效的ID' });
-  }
   const rows = await query('SELECT id, user_id FROM topic_replies WHERE id = ? AND topic_id = ?', [replyId, topicId]);
   if (!rows.length) return res.status(404).json({ message: '回复不存在' });
   const ownerId = rows[0].user_id;
@@ -166,7 +158,7 @@ router.delete('/:topicId/replies/:replyId', authRequired, async (req, res) => {
   }
   await query('DELETE FROM topic_replies WHERE id = ?', [replyId]);
   return res.json({ message: '已删除' });
-});
+}));
 
 export default router;
 

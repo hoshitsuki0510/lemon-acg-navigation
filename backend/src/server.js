@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { apiError } from './http.js';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -8,6 +9,8 @@ import authRoutes from './routes/auth.js';
 import siteRoutes from './routes/sites.js';
 import topicRoutes from './routes/topics.js';
 import userRoutes from './routes/users.js';
+
+if (!process.env.JWT_SECRET?.trim()) throw new Error('必须配置 JWT_SECRET');
 
 const app = express();
 app.use(cors());
@@ -24,8 +27,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDir = path.resolve(__dirname, '../../frontend');
 app.use('/', express.static(frontendDir));
-const uploadsDir = path.join(frontendDir, 'src', 'uploads');
-app.use('/src/uploads', express.static(uploadsDir));
+app.use('/api', apiError);
 
 const port = Number(process.env.PORT || 5173);
 const host = process.env.HOST || '0.0.0.0';

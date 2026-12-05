@@ -263,7 +263,7 @@ new Vue({
     findReplyById: LemonShared.findReplyById,
     removeReplyById: LemonShared.removeReplyById,
     async openUserProfile(user){
-      const id = typeof user === 'object' ? user.id : Number(user);
+      const id = typeof user === 'object' ? user?.id : Number(user);
       if(!id) return;
       this.ui.showUserProfile = true;
       this.publicProfile.loading = true;
@@ -272,7 +272,6 @@ new Vue({
       try{
         const { data } = await API.userProfile(id);
         this.publicProfile.data = data;
-        console.log('publicTopics:', Array.isArray(data?.topics) ? data.topics : []);
       }catch(e){
         this.publicProfile.message = e.response?.data?.message || '加载失败';
       }finally{
@@ -315,12 +314,7 @@ new Vue({
     onStripMouseUp(){
       this.stripDrag.active = false;
     },
-    openSiteExternal(url){
-      if(!url) return;
-      const safeUrl = typeof url === 'string' ? url.trim() : '';
-      if(!safeUrl) return;
-      window.open(safeUrl, '_blank');
-    },
+    openSiteExternal: LemonShared.openExternal,
     handleUserAvatarError(event){
       if(event?.target){
         event.target.src = this.placeholderAvatar;

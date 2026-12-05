@@ -23,9 +23,30 @@ assert.equal((await api('/api/health')).ok, true);
 const [site] = await api('/api/sites');
 const review = `/api/sites/${site.id}/reviews`;
 const user = { username: `qa${randomUUID().slice(0, 12)}`, password: randomUUID() };
-await api('/api/auth/register', 'POST', user);
+const competing = await Promise.all([0, 1].map(() => fetch(base + '/api/auth/register', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(user)
+})));
+assert.deepEqual(competing.map(r => r.status).sort(), [200, 409]);
+const invalid = await api('/api/auth/register', 'POST', { username: user.username, password: 'tiny' }, 400);
+assert(!JSON.stringify(invalid).includes('tiny'));
+await api('/api/auth/check-username', 'POST', { username: ['invalid'] }, 400);
+await api('/api/auth/register', 'POST', { username: user.username, password: '汉'.repeat(25) }, 400);
+const broken = await fetch(base + '/api/topics', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{'
+});
+assert.equal(broken.status, 400);
+assert.equal(typeof (await broken.json()).message, 'string');
 token = (await api('/api/auth/login', 'POST', user)).token;
+await api('/api/auth/me', 'PUT', { signature: '甲'.repeat(256) }, 400);
+await api('/api/sites/favorites', 'POST', { siteId: [] }, 400);
+await api('/api/sites/favorites', 'POST', { siteId: 2147483647 }, 404);
+await api('/api/sites/1.5', 'GET', undefined, 400);
+await api(review, 'POST', { rating: [5], content: 'review' }, 400);
+await api(review, 'POST', { rating: 5, content: '界'.repeat(21846) }, 400);
+await api('/api/topics', 'POST', { title: 'QA topic', content: {} }, 400);
 await api('/api/sites/favorites', 'POST', { siteId: site.id });
+await api('/api/sites/favorites', 'POST', { siteId: site.id });
+assert.equal((await api('/api/sites/favorites')).filter(s => s.id === site.id).length, 1);
 assert((await api('/api/sites/favorites')).some(s => s.id === site.id));
 await api('/api/sites/favorites/' + site.id, 'DELETE');
 

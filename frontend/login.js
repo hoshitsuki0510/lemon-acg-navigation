@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const storeAuth = (token, user, persist = true) => {
-    if (!token) return;
+    if (typeof token !== 'string' || !token.trim()) throw new Error('登录响应缺少凭证');
     // Preserve the login form's stricter validation before using shared storage.
     const storedUser = user && typeof user === 'object' ? user : {};
     LemonShared.storeAuth(token, storedUser, persist);
@@ -158,6 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let usernameCheckId = 0;
   const checkUsername = async (value) => {
+    const currentId = ++usernameCheckId;
     const username = value.trim();
     if (!username) {
       setMessage(usernameTip, '');
@@ -167,7 +168,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setMessage(usernameTip, '用户名至少需要 2 个字符。', 'error');
       return;
     }
-    const currentId = ++usernameCheckId;
     setMessage(usernameTip, '正在检查用户名可用性…', 'info');
     try {
       const { data } = await axios.post('/api/auth/check-username', { username });
@@ -185,6 +185,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   if (registerUsername) {
+    registerUsername.addEventListener('input', () => {
+      usernameCheckId++;
+      setMessage(usernameTip, '');
+    });
     registerUsername.addEventListener('blur', (event) => {
       checkUsername(event.target.value);
     });

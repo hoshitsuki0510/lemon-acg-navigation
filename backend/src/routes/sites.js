@@ -1,10 +1,14 @@
+import { route, checked, validateId, contentField, parentField, validId } from '../http.js';
 import { Router } from 'express';
-import { body, validationResult } from 'express-validator';
+import { body } from 'express-validator';
 import { query } from '../db.js';
 import { authRequired } from '../middleware/auth.js';
 import { buildTree, mapUser } from '../discussion.js';
 
 const router = Router();
+router.param('id', validateId);
+router.param('siteId', validateId);
+router.param('reviewId', validateId);
 
 function mapSite(row) {
   return {
@@ -21,8 +25,9 @@ function mapSite(row) {
 }
 
 // 获取站点列表（可选分类）
-router.get('/', async (req, res) => {
+router.get('/', route(async (req, res) => {
   const category = req.query.category || null;
+  if (category !== null && typeof category !== 'string') return res.status(400).json({ message: '分类格式错误' });
   const rows = await query(
     `SELECT s.id, s.category, s.name, s.alias, s.url, s.logo_url AS logoUrl, s.description,
             COALESCE(AVG(r.rating), 0) AS avgRating,
@@ -35,10 +40,10 @@ router.get('/', async (req, res) => {
     category ? [category] : []
   );
   res.json(rows.map(mapSite));
-});
+}));
 
 // 收藏夹
-router.get('/favorites', authRequired, async (req, res) => {
+router.get('/favorites', authRequired, route(async (req, res) => {
   const rows = await query(
     `SELECT s.id, s.category, s.name, s.alias, s.url, s.logo_url AS logoUrl, s.description
      FROM user_favorites f
@@ -48,25 +53,24 @@ router.get('/favorites', authRequired, async (req, res) => {
     [req.user.id]
   );
   res.json(rows);
-});
+}));
 
-router.post('/favorites', authRequired, async (req, res) => {
+router.post('/favorites', authRequired, route(async (req, res) => {
   const { siteId } = req.body;
-  if (!siteId) return res.status(400).json({ message: '缺少 siteId' });
-  await query('INSERT IGNORE INTO user_favorites (user_id, site_id) VALUES (?, ?)', [req.user.id, siteId]);
+  if (!validId(siteId)) return res.status(400).json({ message: '无效的站点 ID' });
+  await query('INSERT INTO user_favorites (user_id, site_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id', [req.user.id, siteId]);
   res.json({ message: '已加入收藏' });
-});
+}));
 
-router.delete('/favorites/:siteId', authRequired, async (req, res) => {
+router.delete('/favorites/:siteId', authRequired, route(async (req, res) => {
   const siteId = Number(req.params.siteId);
   await query('DELETE FROM user_favorites WHERE user_id = ? AND site_id = ?', [req.user.id, siteId]);
   res.json({ message: '已移除' });
-});
+}));
 
 // 站点详情
-router.get('/:id', async (req, res) => {
+router.get('/:id', route(async (req, res) => {
   const siteId = Number(req.params.id);
-  if (!Number.isInteger(siteId) || siteId <= 0) return res.status(400).json({ message: '无效的站点ID' });
   const rows = await query(
     `SELECT s.id, s.category, s.name, s.alias, s.url, s.logo_url AS logoUrl, s.description,
             COALESCE(AVG(r.rating), 0) AS avgRating,
@@ -79,12 +83,11 @@ router.get('/:id', async (req, res) => {
   );
   if (!rows.length) return res.status(404).json({ message: '站点不存在' });
   return res.json(mapSite(rows[0]));
-});
+}));
 
 // 站点评论列表
-router.get('/:id/reviews', async (req, res) => {
+router.get('/:id/reviews', route(async (req, res) => {
   const siteId = Number(req.params.id);
-  if (!Number.isInteger(siteId) || siteId <= 0) return res.status(400).json({ message: '无效的站点ID' });
   const reviews = await query(
     `SELECT r.id, r.rating, r.content, r.created_at, r.parent_review_id, u.id AS user_id, u.username, u.avatar_url, u.signature, u.role
      FROM site_reviews r
@@ -94,20 +97,18 @@ router.get('/:id/reviews', async (req, res) => {
     [siteId]
   );
   return res.json(buildTree(reviews, row => ({ parentId: row.parent_review_id, rating: row.rating })));
-});
+}));
 
 // 提交评论/回复
 router.post(
   '/:id/reviews',
   authRequired,
-  body('rating').optional({ nullable: true }).isInt({ min: 1, max: 5 }),
-  body('content').trim().isLength({ min: 1 }),
-  body('parentId').optional({ checkFalsy: true }).isInt({ min: 1 }),
-  async (req, res) => {
+  body('rating').optional({ nullable: true }).custom(v => validId(v) && Number(v) <= 5),
+  contentField(),
+  parentField(),
+  checked,
+  route(async (req, res) => {
     const siteId = Number(req.params.id);
-    if (!Number.isInteger(siteId) || siteId <= 0) return res.status(400).json({ message: '无效的站点ID' });
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
     const siteRows = await query('SELECT id FROM sites WHERE id = ?', [siteId]);
     if (!siteRows.length) return res.status(404).json({ message: '站点不存在' });
@@ -140,6 +141,7 @@ router.post(
       [result.insertId]
     );
     const row = rows[0];
+    if (!row) return res.status(409).json({ message: '记录已变更，请刷新' });
     return res.status(201).json({
       id: row.id,
       rating: row.rating,
@@ -148,16 +150,13 @@ router.post(
       parentId: row.parent_review_id,
       user: mapUser(row)
     });
-  }
+  })
 );
 
 // 删除评论（管理员或本人）
-router.delete('/:siteId/reviews/:reviewId', authRequired, async (req, res) => {
+router.delete('/:siteId/reviews/:reviewId', authRequired, route(async (req, res) => {
   const siteId = Number(req.params.siteId);
   const reviewId = Number(req.params.reviewId);
-  if (!Number.isInteger(siteId) || !Number.isInteger(reviewId)) {
-    return res.status(400).json({ message: '无效的ID' });
-  }
   const rows = await query('SELECT id, user_id FROM site_reviews WHERE id = ? AND site_id = ?', [reviewId, siteId]);
   if (!rows.length) return res.status(404).json({ message: '评论不存在' });
   const ownerId = rows[0].user_id;
@@ -166,7 +165,7 @@ router.delete('/:siteId/reviews/:reviewId', authRequired, async (req, res) => {
   }
   await query('DELETE FROM site_reviews WHERE id = ?', [reviewId]);
   return res.json({ message: '已删除' });
-});
+}));
 
 export default router;
 

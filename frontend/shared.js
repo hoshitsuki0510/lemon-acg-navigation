@@ -10,10 +10,13 @@
   }
 
   function getStoredUser(){
-    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
+    const active = isTokenPersisted() ? localStorage : sessionStorage;
+    if (!active.getItem(TOKEN_KEY)) return {};
+    const raw = active.getItem(USER_KEY);
     if(!raw) return {};
     try{
-      return JSON.parse(raw);
+      const user = JSON.parse(raw);
+      return user && typeof user === 'object' && !Array.isArray(user) ? user : {};
     }catch{
       return {};
     }
@@ -85,6 +88,25 @@
     return String(value);
   }
 
+  function openExternal(url) {
+    let target;
+    try { target = new URL(url); } catch { return; }
+    if (target.protocol === 'https:' || target.protocol === 'http:') {
+      window.open(target.href, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  async function fetchMe() {
+    const token = this.state.token;
+    try {
+      const { data } = await axios.get('/api/auth/me', auth());
+      if (token && token === this.state.token && token === getStoredToken() && data) this.applyUserUpdate(data);
+      return data;
+    } catch (err) {
+      if (token === this.state.token && err.response?.status !== 401) this.showToast('个人资料加载失败', 'error');
+    }
+  }
+
   function formatDate(dateLike){
     if(!dateLike) return '--';
     const d = new Date(dateLike);
@@ -133,7 +155,10 @@
     return axios.interceptors.response.use(
       (response) => response,
       (error) => {
-        if (error?.response?.status === 401 && !hasAuthRedirect) {
+        const request = error?.config;
+        const sent = request?.headers?.Authorization;
+        if (error?.response?.status === 401 && !hasAuthRedirect &&
+            request?.url !== '/api/auth/login' && (!sent || sent === 'Bearer ' + getStoredToken())) {
           hasAuthRedirect = true;
           clearStoredAuth();
           if (reloadOnLoginPage && window.location.pathname.includes('login')) {
@@ -152,6 +177,6 @@
     isTokenPersisted, updateStoredUser, auth,
     getStoredTheme, storeTheme, applyTheme, normalizeProfileField,
     formatDate, normalizeReplies, findReplyById, removeReplyById,
-    installAuthRedirect
+    installAuthRedirect, openExternal, fetchMe
   };
 })();

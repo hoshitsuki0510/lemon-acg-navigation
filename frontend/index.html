@@ -341,7 +341,7 @@
               <button class="ghost dialog-close" @click="ui.showTopicDialog=false">×</button>
             </div>
             <div v-if="topicDialog.loading">加载中…</div>
-            <div v-else-if="topicDialog.message" class="list-state--error">{{topicDialog.message}}</div>
+            <div v-else-if="!topicDialog.topic && topicDialog.message" class="list-state--error">{{topicDialog.message}}</div>
             <div v-else-if="topicDialog.topic">
               <div class="topic-body">
                 <div class="topic-meta">

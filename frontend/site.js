@@ -124,10 +124,7 @@ new Vue({
       }
     },
     formatDate: LemonShared.formatDate,
-    openExternal(url){
-      if(!url) return;
-      window.open(url, '_blank', 'noopener');
-    },
+    openExternal: LemonShared.openExternal,
     getUserAvatar(avatar){
       if(!avatar) return this.placeholderAvatar;
       if(typeof avatar === 'string' && avatar.startsWith('http')) return avatar;
@@ -230,19 +227,7 @@ new Vue({
     normalizeReplies: LemonShared.normalizeReplies,
     findReplyById: LemonShared.findReplyById,
     removeReplyById: LemonShared.removeReplyById,
-    async fetchMe(){
-      const { data } = await API.me();
-      if(data){
-        this.applyUserUpdate(data);
-      }else{
-        this.state.user = {};
-        if(this.state.token){
-          updateStoredUser(this.state.user);
-        }
-        this.resetProfileForm();
-      }
-      return data;
-    },
+    fetchMe: LemonShared.fetchMe,
     resetProfileForm(){
       const source = this.state?.user || {};
       this.profile = buildProfileFromUser(source);

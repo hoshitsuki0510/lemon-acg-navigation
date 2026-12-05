@@ -69,7 +69,6 @@ new Vue({
       avatarMsg: '',
       loadingCategory: false,
       categoryError: '',
-      showSiteDialog: false,
       showTopicDialog: false,
       showUserProfile: false
     },
@@ -77,6 +76,7 @@ new Vue({
     sites: [],
     sitesRequestId: 0,
     favorites: [],
+    favoritesRequestId: 0,
     auth: { username: '', password: '', remember: true, loading: false, message: '', messageState: '' },
     profile: buildProfileFromUser(storedUser),
     uploadingAvatar: false,
@@ -86,18 +86,6 @@ new Vue({
     sliderCurrent: 0,
     theme: getStoredTheme(),
     categoryLabels: CATEGORY_LABELS,
-    siteDetail: {
-      loading: false,
-      site: null,
-      reviews: [],
-      newReview: { rating: 5, content: '' },
-      message: '',
-      reviewTarget: null
-    },
-    topics: [],
-    topicsLoading: false,
-    newTopic: { title: '', content: '' },
-    topicsMsg: '',
     topicDialog: {
       loading: false,
       topic: null,
@@ -113,7 +101,6 @@ new Vue({
       this.fetchMe();
       this.fetchFavorites();
     }
-    this.fetchTopics();
     applyTheme(this.theme);
   },
   mounted(){
@@ -214,13 +201,7 @@ new Vue({
     goHome(){
       window.location.href = 'index.html';
     },
-    goTopicsList(){
-      this.ui.showTopicDialog = false;
-      this.topicDialog.topic = null;
-      this.topicDialog.replyContent = '';
-      this.topicDialog.message = '';
-      this.topicDialog.replyTarget = null;
-    },
+
     resetProfileForm(){
       const source = this.state?.user || {};
       this.profile = buildProfileFromUser(source);
@@ -302,8 +283,14 @@ new Vue({
     },
     async fetchFavorites(){
       if(!this.state.token) return;
-      const { data } = await API.favorites();
-      this.favorites = data;
+      const token = this.state.token;
+      const request = ++this.favoritesRequestId;
+      try {
+        const { data } = await API.favorites();
+        if (token === this.state.token && request === this.favoritesRequestId) this.favorites = data;
+      } catch (err) {
+        if (token === this.state.token && request === this.favoritesRequestId && err.response?.status !== 401) this.showToast('收藏加载失败', 'error');
+      }
     },
     async addFav(id){
       try{ 
@@ -322,16 +309,18 @@ new Vue({
       }, 3000);
     },
     async removeFav(id){
-      await API.delFav(id); this.fetchFavorites();
+      try {
+        await API.delFav(id);
+        await this.fetchFavorites();
+      } catch (err) {
+        this.showToast(err.response?.data?.message || '移除收藏失败', 'error');
+      }
     },
     async openSiteDetail(site){
       if(!site || !site.id) return;
       window.location.href = `site.html?id=${site.id}`;
     },
-    openExternal(url){
-      if(!url) return;
-      window.open(url, '_blank', 'noopener');
-    },
+    openExternal: LemonShared.openExternal,
     getSiteStyle(site){
       const logo = (site && site.logoUrl) || this.placeholderLogo;
       const safeLogo = typeof logo === 'string' ? logo.replace(/"/g, '\\"') : '';
@@ -340,7 +329,6 @@ new Vue({
       };
     },
     openLoginPage(){
-      console.log('============')
       window.location.href='login.html';
     },
     openRegisterPage(){
@@ -361,6 +349,7 @@ new Vue({
       this.auth.messageState = 'info';
       try{
         const { data } = await API.login(username, password);
+        if (typeof data?.token !== 'string' || !data.token.trim()) throw new Error('登录响应缺少凭证');
         const persist = this.auth.remember !== false;
         storeAuth(data.token, data.user, persist);
         this.state.token = data.token;
@@ -384,19 +373,7 @@ new Vue({
         this.applyUserUpdate(data.user || {});
       }catch(e){ this.ui.msg = e.response?.data?.message || '注册失败'; }
     },
-    async fetchMe(){
-      const { data } = await API.me();
-      if(data){
-        this.applyUserUpdate(data);
-      }else{
-        this.state.user = {};
-        if(this.state.token){
-          updateStoredUser(this.state.user);
-        }
-        this.resetProfileForm();
-      }
-      return data;
-    },
+    fetchMe: LemonShared.fetchMe,
     async saveProfile(){
       if(this.profileSaving) return;
       this.profileSaving = true;
@@ -429,129 +406,6 @@ new Vue({
       this.auth.message='';
       this.auth.messageState='';
       this.resetProfileForm();
-    },
-    async submitReview(){
-      if(!this.state.token){
-        this.showToast('请先登录', 'error');
-        return;
-      }
-      if(!this.siteDetail?.site?.id) return;
-      const parentId = this.siteDetail.reviewTarget?.id || null;
-      const rating = parentId ? null : Number(this.siteDetail.newReview.rating || 0);
-      const content = (this.siteDetail.newReview.content || '').trim();
-      if(!content){
-        this.siteDetail.message = '请输入评论内容';
-        return;
-      }
-      if(!parentId && (rating < 1 || rating > 5)){
-        this.siteDetail.message = '请输入 1-5 分的评分';
-        return;
-      }
-      try{
-        const payload = parentId ? { content, parentId } : { rating, content };
-        const { data } = await API.addReview(this.siteDetail.site.id, payload);
-        const newReview = { ...data, children: [] };
-        if(parentId){
-          const parent = this.findReplyById(this.siteDetail.reviews || [], parentId);
-          if(parent){
-            if(!Array.isArray(parent.children)){
-              this.$set(parent, 'children', []);
-            }
-            parent.children.push(newReview);
-          }else{
-            // 如果未找到父节点，放到顶部避免丢失
-            this.siteDetail.reviews.unshift(newReview);
-          }
-          this.siteDetail.message = '回复已发送';
-          this.showToast('回复已发送', 'success');
-        }else{
-          this.siteDetail.reviews.unshift(newReview);
-          this.siteDetail.message = '已提交';
-          this.showToast('评分已提交', 'success');
-        }
-        this.siteDetail.newReview.content = '';
-        this.siteDetail.reviewTarget = null;
-        // 确保弹窗保持打开状态
-        this.ui.showSiteDialog = true;
-      }catch(e){
-        this.siteDetail.message = e.response?.data?.message || '提交失败';
-        this.showToast(this.siteDetail.message, 'error');
-      }
-    },
-    async deleteReview(review){
-      if(!review || !this.siteDetail?.site?.id) return;
-      try{
-        await API.delReview(this.siteDetail.site.id, review.id);
-        this.removeReplyById(this.siteDetail.reviews || [], review.id);
-        this.showToast('评论已删除', 'success');
-      }catch(e){
-        this.showToast(e.response?.data?.message || '删除失败', 'error');
-      }
-    },
-    setReviewTarget(review){
-      if(!review) return;
-      const targetId = review.parentId || review.parent_review_id || review.id;
-      const username = (review.user && review.user.username) || '用户';
-      this.siteDetail.reviewTarget = { id: targetId, username };
-      this.siteDetail.message = '';
-    },
-    clearReviewTarget(){
-      this.siteDetail.reviewTarget = null;
-    },
-    async fetchTopics(){
-      this.topicsLoading = true;
-      this.topicsMsg = '';
-      try{
-        const { data } = await API.topics();
-        this.topics = Array.isArray(data) ? data : [];
-      }catch(e){
-        this.topicsMsg = e.response?.data?.message || '话题加载失败';
-      }finally{
-        this.topicsLoading = false;
-      }
-    },
-    async createTopic(){
-      if(!this.state.token){
-        this.showToast('请先登录', 'error');
-        return;
-      }
-      const title = (this.newTopic.title || '').trim();
-      const content = (this.newTopic.content || '').trim();
-      if(!title || !content){
-        this.topicsMsg = '请填写标题和内容';
-        return;
-      }
-      try{
-        const { data } = await API.createTopic({ title, content });
-        this.topics.unshift(data);
-        this.newTopic = { title: '', content: '' };
-        this.topicsMsg = '已发布';
-        this.showToast('话题已发布', 'success');
-      }catch(e){
-        this.topicsMsg = e.response?.data?.message || '发布失败';
-        this.showToast(this.topicsMsg, 'error');
-      }
-    },
-    async deleteTopic(topic){
-      if(!this.isAdmin){
-        this.showToast('需要管理员权限', 'error');
-        return;
-      }
-      const id = typeof topic === 'number' ? topic : topic?.id;
-      if(!id) return;
-      if(!window.confirm('确定删除该话题？')){
-        return;
-      }
-      try{
-        await API.deleteTopic(id);
-        this.topics = (this.topics || []).filter(t => t.id !== id);
-        if(this.topicDialog.topic?.id === id){
-          this.goTopicsList();
-        }
-        this.showToast('话题已删除', 'success');
-      }catch(e){
-        this.showToast(e.response?.data?.message || '删除失败', 'error');
-      }
     },
     async openTopic(topic){
       if(!topic || !topic.id) return;
@@ -641,7 +495,7 @@ new Vue({
     findReplyById: LemonShared.findReplyById,
     removeReplyById: LemonShared.removeReplyById,
     async openUserProfile(user){
-      const id = typeof user === 'object' ? user.id : Number(user);
+      const id = typeof user === 'object' ? user?.id : Number(user);
       if(!id) return;
       this.ui.showUserProfile = true;
       this.publicProfile.loading = true;
