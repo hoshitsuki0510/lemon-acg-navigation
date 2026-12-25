@@ -12,3 +12,13 @@ test-results/
 
 # Runtime avatar uploads (keep the original numbered image assets)
 /frontend/src/uploads/*-*.*
+
+# Keep local database setup files and exports out of Git
+/backend/sql/
+*.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.sqlite
+*.sqlite3
+*.db
